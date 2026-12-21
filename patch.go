@@ -71,7 +71,7 @@ func (p Patch[T]) Map[U any](f func(T) U) Patch[U] {
 
 // Match calls onSet with the value, or onNull, or onMissing, and returns
 // the result.
-func (p Patch[T]) Match[U any](onSet func(T) U, onNull func() U, onMissing func() U) U {
+func (p Patch[T]) Match[U any](onSet func(T) U, onNull, onMissing func() U) U {
 	if !p.present {
 		return onMissing()
 	}

@@ -45,8 +45,10 @@ func GetStateWith[S, A any](f func(S) A) State[S, A] {
 
 // Run runs the step and returns the value and the final state. Run panics
 // on a zero State.
-func (m State[S, A]) Run(s S) (A, S) {
+func (m State[S, A]) Run(s S) (value A, state S) {
 	if m.run == nil {
+		// A zero value has no function to run: a programming error, documented on the method.
+		// ast-grep-ignore: no-panic-in-library
 		panic("monadz: Run on a zero State; use NewState")
 	}
 	return m.run(s)
@@ -99,6 +101,8 @@ func Ask[R any]() Reader[R, R] { return NewReader(func(r R) R { return r }) }
 // Run runs the Reader with the environment r. Run panics on a zero Reader.
 func (m Reader[R, A]) Run(r R) A {
 	if m.run == nil {
+		// A zero value has no function to run: a programming error, documented on the method.
+		// ast-grep-ignore: no-panic-in-library
 		panic("monadz: Run on a zero Reader; use NewReader")
 	}
 	return m.run(r)
@@ -142,14 +146,16 @@ func Tell[W any](w ...W) Writer[W, Unit] { return NewWriter(Unit{}, w...) }
 
 // Run returns the value and a copy of the full log. Run panics on a zero
 // Writer.
-func (m Writer[W, A]) Run() (A, []W) {
+func (m Writer[W, A]) Run() (value A, log []W) {
 	a, w := m.get()
 	return a, append([]W(nil), w...) // nil for an empty log
 }
 
 // get is Run without the copy. The methods use it to pass the log along.
-func (m Writer[W, A]) get() (A, []W) {
+func (m Writer[W, A]) get() (value A, log []W) {
 	if m.run == nil {
+		// A zero value has no function to run: a programming error, documented on the method.
+		// ast-grep-ignore: no-panic-in-library
 		panic("monadz: Run on a zero Writer; use NewWriter")
 	}
 	return m.run()

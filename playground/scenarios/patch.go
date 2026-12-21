@@ -20,7 +20,7 @@ type TenantRecord struct {
 }
 
 func storedTenant() TenantRecord {
-	return TenantRecord{Name: "Acme", Logo: monadz.Some("acme.png"), SupportEmail: monadz.Some("help@acme.example")}
+	return TenantRecord{Name: nameAcme, Logo: monadz.Some("acme.png"), SupportEmail: monadz.Some("help@acme.example")}
 }
 
 // UpdateTenant is the PATCH /tenant request body.
@@ -117,8 +117,8 @@ func RunPatch(in PatchInput) PatchTrace {
 	return t
 }
 
-func patchField(name string, p monadz.Patch[string], o monadz.Option[string], before, after, optAfter monadz.Option[string]) PatchField {
-	f := PatchField{Field: name, State: "Missing", Sent: "(not sent)", OptionState: "None"}
+func patchField(name string, p monadz.Patch[string], o, before, after, optAfter monadz.Option[string]) PatchField {
+	f := PatchField{Field: name, State: "Missing", Sent: "(not sent)", OptionState: noneText}
 	switch {
 	case p.IsNull():
 		f.State, f.Sent = "Null", "null"

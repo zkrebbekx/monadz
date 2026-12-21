@@ -30,6 +30,8 @@ func LazyOf[T any](f func() (T, error)) Lazy[Result[T]] {
 // after that.
 func (l Lazy[T]) Get() T {
 	if l.get == nil {
+		// A zero value has no function to run: a programming error, documented on the method.
+		// ast-grep-ignore: no-panic-in-library
 		panic("monadz: Get on a zero Lazy; use NewLazy")
 	}
 	return l.get()

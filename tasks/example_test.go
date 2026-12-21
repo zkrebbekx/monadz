@@ -13,7 +13,7 @@ import (
 // they stop.
 func ExampleAll() {
 	square := func(n int) monadz.Task[int] {
-		return monadz.NewTask(func(ctx context.Context) (int, error) {
+		return monadz.NewTask(func(_ context.Context) (int, error) {
 			return n * n, nil
 		})
 	}

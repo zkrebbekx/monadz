@@ -26,7 +26,8 @@ func Err[T any](err error) Result[T] { return Result[T]{err: cmp.Or(err, ErrNilE
 
 // Errf returns a failed Result with fmt.Errorf(format, args...).
 func Errf[T any](format string, args ...any) Result[T] {
-	return Err[T](fmt.Errorf(format, args...))
+	// Errf builds the caller's own message by contract.
+	return Err[T](fmt.Errorf(format, args...)) //nolint:err113 // see above.
 }
 
 // Of converts a Go (value, error) pair: monadz.Of(strconv.Atoi(s)).
@@ -72,6 +73,8 @@ func (r Result[T]) Ok() Option[T] { return FromTuple(r.value, r.err == nil) }
 // Must returns the value, or panics with the error. (Rust: unwrap.)
 func (r Result[T]) Must() T {
 	if r.err != nil {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(r.err)
 	}
 	return r.value
@@ -80,6 +83,8 @@ func (r Result[T]) Must() T {
 // Expect returns the value, or panics with msg and the error. (Rust: expect.)
 func (r Result[T]) Expect(msg string) T {
 	if r.err != nil {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(fmt.Errorf("%s: %w", msg, r.err))
 	}
 	return r.value
@@ -88,6 +93,8 @@ func (r Result[T]) Expect(msg string) T {
 // MustErr returns the error, or panics for a success. (Rust: unwrap_err.)
 func (r Result[T]) MustErr() error {
 	if r.err == nil {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(fmt.Sprintf("monadz: MustErr on Ok(%v)", r.value))
 	}
 	return r.err
@@ -117,7 +124,9 @@ func (r Result[T]) ValueOrZero() T { return r.value }
 // returns the error. See Do.
 func (r Result[T]) Try() T {
 	if r.err != nil {
-		panic(&earlyErr{r.err})
+		// Try unwinds to the enclosing Do with a panic, and Do recovers it.
+		// ast-grep-ignore: no-panic-in-library
+		panic(&earlyError{r.err})
 	}
 	return r.value
 }

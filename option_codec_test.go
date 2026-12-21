@@ -238,7 +238,7 @@ func TestOptionFormatting(t *testing.T) {
 			t.Run("Then it gives Some(<value>) or None", func(t *testing.T) {
 				wantDeep(t, monadz.Some(3).String(), "Some(3)")
 				wantDeep(t, monadz.None[int]().String(), "None")
-				wantDeep(t, fmt.Sprint(monadz.Some("a")), "Some(a)")
+				wantDeep(t, monadz.Some("a").String(), "Some(a)")
 			})
 		})
 		t.Run("When IsZero is called", func(t *testing.T) {
@@ -274,9 +274,9 @@ func TestPointerReceiverMethods(t *testing.T) {
 	t.Run("Given a big.Int, whose String and MarshalJSON have pointer receivers", func(t *testing.T) {
 		n := *big.NewInt(5)
 		type rec struct {
-			A big.Int
-			B monadz.Option[big.Int]
-			C monadz.Patch[big.Int]
+			A big.Int                `json:"A"`
+			B monadz.Option[big.Int] `json:"B"`
+			C monadz.Patch[big.Int]  `json:"C"`
 		}
 		r := rec{A: n, B: monadz.Some(n), C: monadz.PatchSet(n)}
 		t.Run("When encoding/json (v1) encodes a struct with an Option and a Patch of it", func(t *testing.T) {

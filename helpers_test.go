@@ -58,7 +58,7 @@ func wantNil(t *testing.T, v any) {
 func wantNotNil(t *testing.T, v any) {
 	t.Helper()
 	if isNil(v) {
-		t.Errorf("got nil, want a non-nil value")
+		t.Error("got nil, want a non-nil value")
 	}
 }
 
@@ -66,7 +66,7 @@ func wantNotNil(t *testing.T, v any) {
 func wantNotEmpty(t *testing.T, b []byte) {
 	t.Helper()
 	if len(b) == 0 {
-		t.Errorf("got an empty slice, want a non-empty slice")
+		t.Error("got an empty slice, want a non-empty slice")
 	}
 }
 
@@ -112,7 +112,7 @@ func mustPanic(t *testing.T, f func()) (p any) {
 		panicked = false
 	}()
 	if !panicked {
-		t.Errorf("got no panic, want a panic")
+		t.Error("got no panic, want a panic")
 	}
 	return p
 }

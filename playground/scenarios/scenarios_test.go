@@ -43,7 +43,7 @@ func TestOption(t *testing.T) {
 		tr := RunOption(OptionInput{Host: "contoso.app.example"})
 		t.Run("Then the lookup is None, the rest is skipped, and the default is used", func(t *testing.T) {
 			wantTracks(t, tr.Steps, TrackSome, TrackNone, TrackSkipped, TrackSkipped)
-			if !tr.UsedDefault || tr.Branding != DefaultBranding {
+			if !tr.UsedDefault || tr.Branding != DefaultBranding() {
 				t.Fatalf("branding = %+v", tr.Branding)
 			}
 		})
@@ -71,11 +71,13 @@ func TestOption(t *testing.T) {
 	})
 }
 
-var goodSignup = SignupInput{Email: "ada@acme.example", Password: "correct1horse", Company: "Acme"}
+func goodSignup() SignupInput {
+	return SignupInput{Email: "ada@acme.example", Password: "correct1horse", Company: "Acme"}
+}
 
 func TestResult(t *testing.T) {
 	t.Run("Given a valid signup", func(t *testing.T) {
-		tr := RunResult(goodSignup)
+		tr := RunResult(goodSignup())
 		t.Run("Then every step is Ok and the status is 201", func(t *testing.T) {
 			wantTracks(t, tr.Steps, TrackOk, TrackOk, TrackOk, TrackOk)
 			if tr.Status != 201 || !strings.Contains(tr.Body, "acct_") {
@@ -84,7 +86,7 @@ func TestResult(t *testing.T) {
 		})
 	})
 	t.Run("Given a signup with a bad email", func(t *testing.T) {
-		in := goodSignup
+		in := goodSignup()
 		in.Email = "ada"
 		tr := RunResult(in)
 		t.Run("Then validate fails, the rest is skipped, and the status is 422", func(t *testing.T) {
@@ -95,7 +97,7 @@ func TestResult(t *testing.T) {
 		})
 	})
 	t.Run("Given an email that is already taken", func(t *testing.T) {
-		in := goodSignup
+		in := goodSignup()
 		in.EmailTaken = true
 		tr := RunResult(in)
 		t.Run("Then step 2 fails with 409", func(t *testing.T) {
@@ -106,7 +108,7 @@ func TestResult(t *testing.T) {
 		})
 	})
 	t.Run("Given a database that is down", func(t *testing.T) {
-		in := goodSignup
+		in := goodSignup()
 		in.DBDown = true
 		tr := RunResult(in)
 		t.Run("Then the insert fails with 503", func(t *testing.T) {
@@ -138,7 +140,7 @@ func TestValidation(t *testing.T) {
 		})
 	})
 	t.Run("Given a valid form", func(t *testing.T) {
-		tr := RunValidation(goodSignup)
+		tr := RunValidation(goodSignup())
 		t.Run("Then there are no errors", func(t *testing.T) {
 			if !tr.Valid || len(tr.Errors) != 0 || len(tr.ResultErrors) != 0 {
 				t.Fatalf("trace = %+v", tr)
@@ -404,9 +406,9 @@ func TestRetry(t *testing.T) {
 		})
 	})
 	t.Run("Given a context that ends during a wait", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 		defer cancel()
-		tr := RunRetry(ctx, RetryInput{FailuresBeforeSuccess: 5, MaxAttempts: 6, BaseMs: 1000})
+		tr := RunRetry(short, RetryInput{FailuresBeforeSuccess: 5, MaxAttempts: 6, BaseMs: 1000})
 		t.Run("Then Retry stops early", func(t *testing.T) {
 			if tr.Ok || tr.TotalMs > 1000 {
 				t.Fatalf("trace = %+v", tr)

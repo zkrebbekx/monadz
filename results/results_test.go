@@ -13,9 +13,9 @@ import (
 )
 
 var (
-	resErrA = errors.New("a")
-	resErrB = errors.New("b")
-	resErrC = errors.New("c")
+	errResA = errors.New("a")
+	errResB = errors.New("b")
+	errResC = errors.New("c")
 )
 
 func resEq[T comparable](t *testing.T, got, want T) {
@@ -34,7 +34,7 @@ func resDeep(t *testing.T, got, want any) {
 
 // resCounting returns a sequence over rs and a pointer to the number of
 // elements that the consumer read.
-func resCounting[T any](rs ...T) (iter.Seq[T], *int) {
+func resCounting[T any](rs ...T) (seq iter.Seq[T], pulls *int) {
 	n := 0
 	return func(yield func(T) bool) {
 		for _, r := range rs {
@@ -66,10 +66,10 @@ func TestZip(t *testing.T) {
 			})
 		})
 		t.Run("When Zip gets two failures", func(t *testing.T) {
-			got := results.Zip(monadz.Err[int](resErrA), monadz.Err[string](resErrB))
+			got := results.Zip(monadz.Err[int](errResA), monadz.Err[string](errResB))
 			t.Run("Then the first failure wins", func(t *testing.T) {
-				resEq(t, got.Err(), resErrA)
-				resEq(t, results.Zip(monadz.Ok(1), monadz.Err[string](resErrB)).Err(), resErrB)
+				resEq(t, got.Err(), errResA)
+				resEq(t, results.Zip(monadz.Ok(1), monadz.Err[string](errResB)).Err(), errResB)
 			})
 		})
 		t.Run("When Zip3 gets three Oks", func(t *testing.T) {
@@ -82,14 +82,14 @@ func TestZip(t *testing.T) {
 			sum := func(a, b, c int) int { return a + b + c }
 			t.Run("Then the first failure in argument order wins", func(t *testing.T) {
 				resEq(t, results.Map3(monadz.Ok(1), monadz.Ok(2), monadz.Ok(3), sum).Must(), 6)
-				resEq(t, results.Map3(monadz.Err[int](resErrA), monadz.Err[int](resErrB), monadz.Err[int](resErrC), sum).Err(), resErrA)
-				resEq(t, results.Map3(monadz.Ok(1), monadz.Err[int](resErrB), monadz.Err[int](resErrC), sum).Err(), resErrB)
-				resEq(t, results.Map3(monadz.Ok(1), monadz.Ok(2), monadz.Err[int](resErrC), sum).Err(), resErrC)
-				resEq(t, results.Zip3(monadz.Ok(1), monadz.Ok(2), monadz.Err[int](resErrC)).Err(), resErrC)
+				resEq(t, results.Map3(monadz.Err[int](errResA), monadz.Err[int](errResB), monadz.Err[int](errResC), sum).Err(), errResA)
+				resEq(t, results.Map3(monadz.Ok(1), monadz.Err[int](errResB), monadz.Err[int](errResC), sum).Err(), errResB)
+				resEq(t, results.Map3(monadz.Ok(1), monadz.Ok(2), monadz.Err[int](errResC), sum).Err(), errResC)
+				resEq(t, results.Zip3(monadz.Ok(1), monadz.Ok(2), monadz.Err[int](errResC)).Err(), errResC)
 			})
 			t.Run("Then f is not called on a failure", func(t *testing.T) {
 				called := false
-				results.Map3(monadz.Ok(1), monadz.Ok(2), monadz.Err[int](resErrC), func(a, b, c int) int { called = true; return 0 })
+				results.Map3(monadz.Ok(1), monadz.Ok(2), monadz.Err[int](errResC), func(_, _, _ int) int { called = true; return 0 })
 				resEq(t, called, false)
 			})
 		})
@@ -101,8 +101,8 @@ func TestFlattenTranspose(t *testing.T) {
 		t.Run("When Flatten runs", func(t *testing.T) {
 			t.Run("Then it removes one level, and an outer or inner failure stays", func(t *testing.T) {
 				resEq(t, results.Flatten(monadz.Ok(monadz.Ok(1))).Must(), 1)
-				resEq(t, results.Flatten(monadz.Ok(monadz.Err[int](resErrA))).Err(), resErrA)
-				resEq(t, results.Flatten(monadz.Err[monadz.Result[int]](resErrB)).Err(), resErrB)
+				resEq(t, results.Flatten(monadz.Ok(monadz.Err[int](errResA))).Err(), errResA)
+				resEq(t, results.Flatten(monadz.Err[monadz.Result[int]](errResB)).Err(), errResB)
 			})
 		})
 		t.Run("When Transpose runs on Ok(None)", func(t *testing.T) {
@@ -118,9 +118,9 @@ func TestFlattenTranspose(t *testing.T) {
 			})
 		})
 		t.Run("When Transpose runs on Err(a)", func(t *testing.T) {
-			got := results.Transpose(monadz.Err[monadz.Option[int]](resErrA))
+			got := results.Transpose(monadz.Err[monadz.Option[int]](errResA))
 			t.Run("Then it returns Some(Err(a))", func(t *testing.T) {
-				resEq(t, got.Must().Err(), resErrA)
+				resEq(t, got.Must().Err(), errResA)
 			})
 		})
 	})
@@ -140,14 +140,14 @@ func TestFromFuncCompose(t *testing.T) {
 			half := func(n int) monadz.Result[int] {
 				calls++
 				if n%2 != 0 {
-					return monadz.Err[int](resErrA)
+					return monadz.Err[int](errResA)
 				}
 				return monadz.Ok(n / 2)
 			}
 			f := results.Compose(atoi, half)
 			t.Run("Then the steps run in order and a failure skips the second step", func(t *testing.T) {
 				resEq(t, f("8").Must(), 4)
-				resEq(t, f("7").Err(), resErrA)
+				resEq(t, f("7").Err(), errResA)
 				resEq(t, calls, 2)
 				resEq(t, f("x").IsErr(), true)
 				resEq(t, calls, 2)
@@ -167,10 +167,10 @@ func TestCollect(t *testing.T) {
 			})
 		})
 		t.Run("When the second Result fails", func(t *testing.T) {
-			seq, n := resCounting(monadz.Ok(1), monadz.Err[int](resErrA), monadz.Ok(3), monadz.Err[int](resErrB))
+			seq, n := resCounting(monadz.Ok(1), monadz.Err[int](errResA), monadz.Ok(3), monadz.Err[int](errResB))
 			got := results.Collect(seq)
 			t.Run("Then Collect returns the first error and reads no further", func(t *testing.T) {
-				resEq(t, got.Err(), resErrA)
+				resEq(t, got.Err(), errResA)
 				resEq(t, *n, 2)
 			})
 		})
@@ -193,14 +193,14 @@ func TestSeq2(t *testing.T) {
 			})
 		})
 		t.Run("When FromSeq2 reads a sequence with an error", func(t *testing.T) {
-			got := results.FromSeq2(resPairs(vals, []error{nil, resErrA, resErrB}))
+			got := results.FromSeq2(resPairs(vals, []error{nil, errResA, errResB}))
 			t.Run("Then it returns the first error", func(t *testing.T) {
-				resEq(t, got.Err(), resErrA)
+				resEq(t, got.Err(), errResA)
 			})
 		})
 		t.Run("When Seq converts the pairs", func(t *testing.T) {
 			var got []string
-			for r := range results.Seq(resPairs(vals, []error{nil, resErrA, nil})) {
+			for r := range results.Seq(resPairs(vals, []error{nil, errResA, nil})) {
 				got = append(got, r.String())
 			}
 			t.Run("Then each pair becomes a Result", func(t *testing.T) {
@@ -240,13 +240,13 @@ func TestTraverseFold(t *testing.T) {
 			f := func(s string) monadz.Result[int] {
 				calls++
 				if s == "bad" {
-					return monadz.Err[int](resErrA)
+					return monadz.Err[int](errResA)
 				}
 				return monadz.Ok(len(s))
 			}
 			got := results.Traverse(slices.Values([]string{"x", "bad", "y"}), f)
 			t.Run("Then it returns the error and does not call f again", func(t *testing.T) {
-				resEq(t, got.Err(), resErrA)
+				resEq(t, got.Err(), errResA)
 				resEq(t, calls, 2)
 			})
 		})
@@ -271,18 +271,18 @@ func TestTraverseFold(t *testing.T) {
 
 func TestPartitionOksErrs(t *testing.T) {
 	t.Run("Given a mixed sequence of Results", func(t *testing.T) {
-		rs := []monadz.Result[int]{monadz.Ok(1), monadz.Err[int](resErrA), monadz.Ok(2), monadz.Err[int](resErrB)}
+		rs := []monadz.Result[int]{monadz.Ok(1), monadz.Err[int](errResA), monadz.Ok(2), monadz.Err[int](errResB)}
 		t.Run("When Partition runs", func(t *testing.T) {
 			oks, errs := results.Partition(slices.Values(rs))
 			t.Run("Then it splits the values and errors in order", func(t *testing.T) {
 				resDeep(t, oks, []int{1, 2})
-				resDeep(t, errs, []error{resErrA, resErrB})
+				resDeep(t, errs, []error{errResA, errResB})
 			})
 		})
 		t.Run("When Oks and Errs are collected", func(t *testing.T) {
 			t.Run("Then Oks gives the values and Errs gives the errors", func(t *testing.T) {
 				resDeep(t, slices.Collect(results.Oks(slices.Values(rs))), []int{1, 2})
-				resDeep(t, slices.Collect(results.Errs(slices.Values(rs))), []error{resErrA, resErrB})
+				resDeep(t, slices.Collect(results.Errs(slices.Values(rs))), []error{errResA, errResB})
 			})
 		})
 		t.Run("When the consumer of Oks and Errs breaks early", func(t *testing.T) {
@@ -301,7 +301,7 @@ func TestPartitionOksErrs(t *testing.T) {
 			t.Run("Then each stops reading at the first yielded element", func(t *testing.T) {
 				resDeep(t, gotOk, []int{1})
 				resEq(t, *okRead, 1)
-				resDeep(t, gotErr, []error{resErrA})
+				resDeep(t, gotErr, []error{errResA})
 				resEq(t, *errRead, 2)
 			})
 		})
@@ -311,16 +311,16 @@ func TestPartitionOksErrs(t *testing.T) {
 func TestFirst(t *testing.T) {
 	t.Run("Given First with different arguments", func(t *testing.T) {
 		t.Run("When one Result is Ok", func(t *testing.T) {
-			got := results.First(monadz.Err[int](resErrA), monadz.Ok(2), monadz.Ok(3))
+			got := results.First(monadz.Err[int](errResA), monadz.Ok(2), monadz.Ok(3))
 			t.Run("Then it returns the first Ok", func(t *testing.T) {
 				resEq(t, got.Must(), 2)
 			})
 		})
 		t.Run("When every Result fails", func(t *testing.T) {
-			got := results.First(monadz.Err[int](resErrA), monadz.Err[int](resErrB))
+			got := results.First(monadz.Err[int](errResA), monadz.Err[int](errResB))
 			t.Run("Then it returns all errors joined", func(t *testing.T) {
-				resEq(t, errors.Is(got.Err(), resErrA), true)
-				resEq(t, errors.Is(got.Err(), resErrB), true)
+				resEq(t, errors.Is(got.Err(), errResA), true)
+				resEq(t, errors.Is(got.Err(), errResB), true)
 				resEq(t, got.Err().Error(), "a\nb")
 			})
 		})

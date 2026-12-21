@@ -48,7 +48,7 @@ func TestPatchStates(t *testing.T) {
 			t.Run("Then it gives Set(<value>), Null, or Missing", func(t *testing.T) {
 				wantDeep(t, set.String(), "Set(5)")
 				wantDeep(t, null.String(), "Null")
-				wantDeep(t, fmt.Sprint(missing), "Missing")
+				wantDeep(t, missing.String(), "Missing")
 			})
 		})
 	})

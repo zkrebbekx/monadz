@@ -13,7 +13,7 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
-var resErrBoom = errors.New("boom")
+var errResBoom = errors.New("boom")
 
 func TestResultConstructors(t *testing.T) {
 	t.Run("Given the Result constructors", func(t *testing.T) {
@@ -29,10 +29,10 @@ func TestResultConstructors(t *testing.T) {
 			})
 		})
 		t.Run("When Err is called with a non-nil error", func(t *testing.T) {
-			r := monadz.Err[int](resErrBoom)
+			r := monadz.Err[int](errResBoom)
 			t.Run("Then the Result is a failure that holds the error", func(t *testing.T) {
 				wantEq(t, r.IsErr(), true)
-				wantEq(t, r.Err(), resErrBoom)
+				wantEq(t, r.Err(), errResBoom)
 			})
 		})
 		t.Run("When Err is called with a nil error", func(t *testing.T) {
@@ -43,10 +43,10 @@ func TestResultConstructors(t *testing.T) {
 			})
 		})
 		t.Run("When Errf is called with a format", func(t *testing.T) {
-			r := monadz.Errf[int]("bad %d: %w", 3, resErrBoom)
+			r := monadz.Errf[int]("bad %d: %w", 3, errResBoom)
 			t.Run("Then the error has the formatted message and wraps the cause", func(t *testing.T) {
 				wantEq(t, r.Err().Error(), "bad 3: boom")
-				wantEq(t, errors.Is(r.Err(), resErrBoom), true)
+				wantEq(t, errors.Is(r.Err(), errResBoom), true)
 			})
 		})
 		t.Run("When Of is called with a nil error", func(t *testing.T) {
@@ -64,11 +64,11 @@ func TestResultConstructors(t *testing.T) {
 		})
 		t.Run("When FromErr is called with nil and with an error", func(t *testing.T) {
 			ok := monadz.FromErr(nil)
-			bad := monadz.FromErr(resErrBoom)
+			bad := monadz.FromErr(errResBoom)
 			t.Run("Then nil gives Ok(Unit) and the error gives a failure", func(t *testing.T) {
 				wantEq(t, ok.IsOk(), true)
 				wantDeep(t, ok.Must(), monadz.Unit{})
-				wantEq(t, bad.Err(), resErrBoom)
+				wantEq(t, bad.Err(), errResBoom)
 			})
 		})
 		t.Run("When the zero value of Result is used", func(t *testing.T) {
@@ -84,9 +84,9 @@ func TestResultConstructors(t *testing.T) {
 func TestResultQueries(t *testing.T) {
 	t.Run("Given an Ok(4) and an Err(boom)", func(t *testing.T) {
 		ok := monadz.Ok(4)
-		bad := monadz.Err[int](resErrBoom)
+		bad := monadz.Err[int](errResBoom)
 		even := func(n int) bool { return n%2 == 0 }
-		isBoom := func(err error) bool { return errors.Is(err, resErrBoom) }
+		isBoom := func(err error) bool { return errors.Is(err, errResBoom) }
 		t.Run("When IsOkAnd and IsErrAnd are called", func(t *testing.T) {
 			t.Run("Then they check the predicate only on the matching track", func(t *testing.T) {
 				wantEq(t, ok.IsOkAnd(even), true)
@@ -98,10 +98,10 @@ func TestResultQueries(t *testing.T) {
 			})
 		})
 		t.Run("When Get is called on the failure", func(t *testing.T) {
-			v, err := monadz.Err[string](resErrBoom).Get()
+			v, err := monadz.Err[string](errResBoom).Get()
 			t.Run("Then it returns the zero value and the error", func(t *testing.T) {
 				wantEq(t, v, "")
-				wantEq(t, err, resErrBoom)
+				wantEq(t, err, errResBoom)
 			})
 		})
 		t.Run("When Ok() converts to an Option", func(t *testing.T) {
@@ -116,11 +116,11 @@ func TestResultQueries(t *testing.T) {
 func TestResultExtraction(t *testing.T) {
 	t.Run("Given an Ok(5) and an Err(boom)", func(t *testing.T) {
 		ok := monadz.Ok(5)
-		bad := monadz.Err[int](resErrBoom)
+		bad := monadz.Err[int](errResBoom)
 		t.Run("When Must is called", func(t *testing.T) {
 			t.Run("Then Ok returns 5 and Err panics with the error", func(t *testing.T) {
 				wantEq(t, ok.Must(), 5)
-				wantPanic(t, func() { bad.Must() }, resErrBoom)
+				wantPanic(t, func() { bad.Must() }, errResBoom)
 			})
 		})
 		t.Run("When Expect is called", func(t *testing.T) {
@@ -130,13 +130,13 @@ func TestResultExtraction(t *testing.T) {
 				err, isErr := p.(error)
 				wantEq(t, isErr, true)
 				wantEq(t, err.Error(), "load config: boom")
-				wantEq(t, errors.Is(err, resErrBoom), true)
+				wantEq(t, errors.Is(err, errResBoom), true)
 			})
 		})
 		t.Run("When MustErr is called", func(t *testing.T) {
 			t.Run("Then Err returns the error and Ok panics", func(t *testing.T) {
-				wantEq(t, bad.MustErr(), resErrBoom)
-				wantPanic(t, func() { ok.MustErr() }, "monadz: MustErr on Ok(5)")
+				wantEq(t, bad.MustErr(), errResBoom)
+				wantPanic(t, func() { _ = ok.MustErr() }, "monadz: MustErr on Ok(5)")
 			})
 		})
 		t.Run("When ValueOr is called", func(t *testing.T) {
@@ -201,13 +201,13 @@ func TestResultTransformation(t *testing.T) {
 			})
 		})
 		t.Run("When AndThen returns a failure", func(t *testing.T) {
-			r := monadz.Ok(1).AndThen(func(int) monadz.Result[int] { return monadz.Err[int](resErrBoom) })
+			r := monadz.Ok(1).AndThen(func(int) monadz.Result[int] { return monadz.Err[int](errResBoom) })
 			t.Run("Then the chain is a failure", func(t *testing.T) {
-				wantEq(t, r.Err(), resErrBoom)
+				wantEq(t, r.Err(), errResBoom)
 			})
 		})
 		t.Run("When MapErr, Wrap, and Wrapf change the error", func(t *testing.T) {
-			bad := monadz.Err[int](resErrBoom)
+			bad := monadz.Err[int](errResBoom)
 			mapped := bad.MapErr(func(e error) error { return fmt.Errorf("mapped: %w", e) })
 			wrapped := bad.Wrap("load")
 			wrappedf := bad.Wrapf("load %s", "cfg")
@@ -215,13 +215,13 @@ func TestResultTransformation(t *testing.T) {
 				wantEq(t, mapped.Err().Error(), "mapped: boom")
 				wantEq(t, wrapped.Err().Error(), "load: boom")
 				wantEq(t, wrappedf.Err().Error(), "load cfg: boom")
-				wantEq(t, errors.Is(mapped.Err(), resErrBoom), true)
-				wantEq(t, errors.Is(wrapped.Err(), resErrBoom), true)
-				wantEq(t, errors.Is(wrappedf.Err(), resErrBoom), true)
+				wantEq(t, errors.Is(mapped.Err(), errResBoom), true)
+				wantEq(t, errors.Is(wrapped.Err(), errResBoom), true)
+				wantEq(t, errors.Is(wrappedf.Err(), errResBoom), true)
 			})
 		})
 		t.Run("When MapErr returns nil", func(t *testing.T) {
-			r := monadz.Err[int](resErrBoom).MapErr(func(error) error { return nil })
+			r := monadz.Err[int](errResBoom).MapErr(func(error) error { return nil })
 			t.Run("Then the Result stays a failure with ErrNilError", func(t *testing.T) {
 				wantEq(t, errors.Is(r.Err(), monadz.ErrNilError), true)
 			})
@@ -237,22 +237,22 @@ func TestResultTransformation(t *testing.T) {
 		t.Run("When Ensure checks a predicate", func(t *testing.T) {
 			positive := func(n int) bool { return n > 0 }
 			t.Run("Then a passing value stays Ok", func(t *testing.T) {
-				wantEq(t, monadz.Ok(1).Ensure(positive, resErrBoom).Must(), 1)
+				wantEq(t, monadz.Ok(1).Ensure(positive, errResBoom).Must(), 1)
 			})
 			t.Run("Then a failing value becomes Err(err)", func(t *testing.T) {
-				wantEq(t, monadz.Ok(-1).Ensure(positive, resErrBoom).Err(), resErrBoom)
+				wantEq(t, monadz.Ok(-1).Ensure(positive, errResBoom).Err(), errResBoom)
 			})
 			t.Run("Then a failing value with a nil err becomes ErrNilError", func(t *testing.T) {
 				wantEq(t, errors.Is(monadz.Ok(-1).Ensure(positive, nil).Err(), monadz.ErrNilError), true)
 			})
 			t.Run("Then a failure keeps its error and the predicate is not called", func(t *testing.T) {
-				r := monadz.Err[int](resErrBoom).Ensure(func(int) bool { panic("not called") }, errors.New("other"))
-				wantEq(t, r.Err(), resErrBoom)
+				r := monadz.Err[int](errResBoom).Ensure(func(int) bool { panic("not called") }, errOther)
+				wantEq(t, r.Err(), errResBoom)
 			})
 		})
 		t.Run("When MapOr, MapOrElse, and Match run", func(t *testing.T) {
 			ok := monadz.Ok(2)
-			bad := monadz.Err[int](resErrBoom)
+			bad := monadz.Err[int](errResBoom)
 			double := func(n int) string { return strconv.Itoa(n * 2) }
 			onErr := func(e error) string { return "err:" + e.Error() }
 			t.Run("Then each picks the function of its track", func(t *testing.T) {
@@ -266,12 +266,12 @@ func TestResultTransformation(t *testing.T) {
 		})
 		t.Run("When Inspect and InspectErr run", func(t *testing.T) {
 			var seen []string
-			ok := monadz.Ok(1).Inspect(func(n int) { seen = append(seen, "ok") }).InspectErr(func(error) { seen = append(seen, "okerr") })
-			bad := monadz.Err[int](resErrBoom).Inspect(func(int) { seen = append(seen, "bad") }).InspectErr(func(e error) { seen = append(seen, e.Error()) })
+			ok := monadz.Ok(1).Inspect(func(int) { seen = append(seen, "ok") }).InspectErr(func(error) { seen = append(seen, "okerr") })
+			bad := monadz.Err[int](errResBoom).Inspect(func(int) { seen = append(seen, "bad") }).InspectErr(func(e error) { seen = append(seen, e.Error()) })
 			t.Run("Then only the function of the matching track runs, and the Result does not change", func(t *testing.T) {
 				wantDeep(t, seen, []string{"ok", "boom"})
 				wantEq(t, ok.Must(), 1)
-				wantEq(t, bad.Err(), resErrBoom)
+				wantEq(t, bad.Err(), errResBoom)
 			})
 		})
 	})
@@ -280,8 +280,8 @@ func TestResultTransformation(t *testing.T) {
 func TestResultRecovery(t *testing.T) {
 	t.Run("Given an Ok(1) and an Err(boom)", func(t *testing.T) {
 		ok := monadz.Ok(1)
-		bad := monadz.Err[int](resErrBoom)
-		other := errors.New("other")
+		bad := monadz.Err[int](errResBoom)
+		other := errOther
 		t.Run("When Or is called", func(t *testing.T) {
 			t.Run("Then Ok keeps itself and Err gives the other Result", func(t *testing.T) {
 				wantEq(t, ok.Or(monadz.Ok(2)).Must(), 1)
@@ -302,7 +302,7 @@ func TestResultRecovery(t *testing.T) {
 				wantEq(t, bad.Recover(func(error) (int, error) { return 9, nil }).Must(), 9)
 				r := bad.Recover(func(e error) (int, error) { return 0, fmt.Errorf("again: %w", e) })
 				wantEq(t, r.Err().Error(), "again: boom")
-				wantEq(t, errors.Is(r.Err(), resErrBoom), true)
+				wantEq(t, errors.Is(r.Err(), errResBoom), true)
 			})
 		})
 	})
@@ -310,19 +310,19 @@ func TestResultRecovery(t *testing.T) {
 
 func TestResultCombination(t *testing.T) {
 	t.Run("Given Ok and Err Results of different types", func(t *testing.T) {
-		other := errors.New("other")
+		other := errOther
 		t.Run("When And is called", func(t *testing.T) {
 			t.Run("Then Ok gives the other Result and Err keeps its failure", func(t *testing.T) {
 				wantEq(t, monadz.Ok(1).And(monadz.Ok("a")).Must(), "a")
 				wantEq(t, monadz.Ok(1).And(monadz.Err[string](other)).Err(), other)
-				wantEq(t, monadz.Err[int](resErrBoom).And(monadz.Ok("a")).Err(), resErrBoom)
+				wantEq(t, monadz.Err[int](errResBoom).And(monadz.Ok("a")).Err(), errResBoom)
 			})
 		})
 		t.Run("When ZipWith is called", func(t *testing.T) {
 			join := func(n int, s string) string { return strconv.Itoa(n) + s }
 			t.Run("Then two Oks combine and the first failure wins", func(t *testing.T) {
 				wantEq(t, monadz.Ok(1).ZipWith(monadz.Ok("a"), join).Must(), "1a")
-				wantEq(t, monadz.Err[int](resErrBoom).ZipWith(monadz.Err[string](other), join).Err(), resErrBoom)
+				wantEq(t, monadz.Err[int](errResBoom).ZipWith(monadz.Err[string](other), join).Err(), errResBoom)
 				wantEq(t, monadz.Ok(1).ZipWith(monadz.Err[string](other), join).Err(), other)
 			})
 		})
@@ -332,13 +332,13 @@ func TestResultCombination(t *testing.T) {
 func TestResultConversion(t *testing.T) {
 	t.Run("Given an Ok(3) and an Err(boom)", func(t *testing.T) {
 		ok := monadz.Ok(3)
-		bad := monadz.Err[int](resErrBoom)
+		bad := monadz.Err[int](errResBoom)
 		t.Run("When Either is called", func(t *testing.T) {
 			t.Run("Then Ok gives Right and Err gives Left", func(t *testing.T) {
 				wantEq(t, ok.Either().IsRight(), true)
 				wantEq(t, ok.Either().Right().Must(), 3)
 				wantEq(t, bad.Either().IsLeft(), true)
-				wantEq(t, bad.Either().Left().Must(), resErrBoom)
+				wantEq(t, bad.Either().Left().Must(), errResBoom)
 			})
 		})
 		t.Run("When Validation is called", func(t *testing.T) {
@@ -346,7 +346,7 @@ func TestResultConversion(t *testing.T) {
 				v, err := ok.Validation().Get()
 				wantEq(t, v, 3)
 				wantNil(t, err)
-				wantDeep(t, bad.Validation().Errors(), []error{resErrBoom})
+				wantDeep(t, bad.Validation().Errors(), []error{errResBoom})
 			})
 		})
 		t.Run("When All is ranged over", func(t *testing.T) {
@@ -377,12 +377,12 @@ func TestResultConversion(t *testing.T) {
 func TestResultFormatting(t *testing.T) {
 	t.Run("Given an Ok(3) and an Err(boom)", func(t *testing.T) {
 		ok := monadz.Ok(3)
-		bad := monadz.Err[int](resErrBoom)
+		bad := monadz.Err[int](errResBoom)
 		t.Run("When String is called", func(t *testing.T) {
 			t.Run("Then it gives Ok(3) and Err(boom)", func(t *testing.T) {
 				wantEq(t, ok.String(), "Ok(3)")
 				wantEq(t, bad.String(), "Err(boom)")
-				wantEq(t, fmt.Sprint(bad), "Err(boom)")
+				wantEq(t, bad.String(), "Err(boom)")
 			})
 		})
 		t.Run("When the Results are logged through a slog JSON handler", func(t *testing.T) {

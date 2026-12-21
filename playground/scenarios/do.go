@@ -25,7 +25,8 @@ type billingTenant struct {
 	Seats  int
 }
 
-var priceList = map[string]int{"team": 49, "enterprise": 399}
+// priceList is the monthly price of each current plan.
+func priceList() map[string]int { return map[string]int{planTeam: 49, "enterprise": 399} }
 
 // DoInput is the input of the Do scenario.
 type DoInput struct {
@@ -55,16 +56,21 @@ func RunDo(in DoInput) DoTrace {
 	t := DoTrace{Mode: mode}
 	var ran []string
 
+	// A tenant on a retired plan, which has no price, fails step 2.
+	planID := planTeam
+	if in.FailStep2 {
+		planID = "legacy-2019"
+	}
 	buildInvoice := func() Invoice {
-		tenant := loadBillingTenant(in.FailStep2).Try()
+		tenant := loadBillingTenant(planID).Try()
 		ran = append(ran, "load tenant")
 
-		price := monadz.Lookup(priceList, tenant.PlanID).OkOr(ErrNoPlan).Try()
+		price := monadz.Lookup(priceList(), tenant.PlanID).OkOr(ErrNoPlan).Try()
 		ran = append(ran, "look up price")
 
 		var usage map[string]int // a bug: the map is nil
 		if in.Bug {
-			usage["seats"] = tenant.Seats // panics: assignment to entry in nil map
+			usage["seats"] = tenant.Seats //nolint:govet,staticcheck // nilness, SA5000: the bug this scenario shows; it panics.
 		}
 		ran = append(ran, "count seats")
 
@@ -105,11 +111,8 @@ func RunDo(in DoInput) DoTrace {
 	return t
 }
 
-func loadBillingTenant(oldPlan bool) monadz.Result[billingTenant] {
-	if oldPlan {
-		return monadz.Ok(billingTenant{Name: "Acme", PlanID: "legacy-2019", Seats: 12})
-	}
-	return monadz.Ok(billingTenant{Name: "Acme", PlanID: "team", Seats: 12})
+func loadBillingTenant(planID string) monadz.Result[billingTenant] {
+	return monadz.Ok(billingTenant{Name: nameAcme, PlanID: planID, Seats: 12})
 }
 
 // playgroundBoundary stands in for the Go runtime: in a real program, a
@@ -120,13 +123,17 @@ func playgroundBoundary[T any](f func() T) (v T, crash any) {
 	return f(), nil
 }
 
-var doStepNames = []string{"load tenant", "look up price", "count seats", "build invoice"}
+// doStepNames returns the steps of the Do scenario, in order.
+func doStepNames() []string {
+	return []string{"load tenant", "look up price", "count seats", "build invoice"}
+}
 
 // doSteps marks the steps that ran as ok, the next step with the stop kind,
 // and the rest as skipped.
 func doSteps(ran []string, stop string) []Step {
-	steps := make([]Step, len(doStepNames))
-	for i, name := range doStepNames {
+	names := doStepNames()
+	steps := make([]Step, len(names))
+	for i, name := range names {
 		steps[i] = Step{Name: name, Track: TrackSkipped}
 		switch {
 		case i < len(ran):

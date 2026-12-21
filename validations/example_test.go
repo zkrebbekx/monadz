@@ -9,6 +9,12 @@ import (
 	"github.com/zkrebbekx/monadz/validations"
 )
 
+// Errors that this file's tests inject.
+var (
+	errNotEmail = errors.New("not an email")
+	errTooShort = errors.New("too short")
+)
+
 // Map3 runs every check and collects ALL the errors. Field puts the field
 // name on each error, so an API can report it next to the field.
 func ExampleMap3() {
@@ -17,17 +23,17 @@ func ExampleMap3() {
 	}
 	email := func(s string) monadz.Validation[string] {
 		if !strings.Contains(s, "@") {
-			return monadz.Invalid[string](errors.New("not an email"))
+			return monadz.Invalid[string](errNotEmail)
 		}
 		return monadz.Valid(s)
 	}
 	password := func(s string) monadz.Validation[string] {
 		if len(s) < 8 {
-			return monadz.Invalid[string](errors.New("too short"))
+			return monadz.Invalid[string](errTooShort)
 		}
 		return monadz.Valid(s)
 	}
-	company := func(s string) monadz.Validation[string] { return monadz.Valid(s) }
+	company := monadz.Valid[string]
 
 	form := validations.Map3(
 		email("ann.example.com").Field("email"),

@@ -11,6 +11,11 @@ import (
 	"github.com/zkrebbekx/monadz/eithers"
 )
 
+// Errors that this file's tests inject.
+var (
+	errBad = errors.New("bad")
+)
+
 // eitEq fails the test if got and want are not deeply equal.
 func eitEq(t *testing.T, got, want any) {
 	t.Helper()
@@ -21,7 +26,7 @@ func eitEq(t *testing.T, got, want any) {
 
 // eitCounted returns a sequence over es and a counter of the values that
 // the sequence yielded.
-func eitCounted[L, R any](es ...monadz.Either[L, R]) (iter.Seq[monadz.Either[L, R]], *int) {
+func eitCounted[L, R any](es ...monadz.Either[L, R]) (seq iter.Seq[monadz.Either[L, R]], pulls *int) {
 	n := 0
 	return func(yield func(monadz.Either[L, R]) bool) {
 		for _, e := range es {
@@ -113,7 +118,7 @@ func TestFlatten(t *testing.T) {
 }
 
 func TestToResult(t *testing.T) {
-	errBad := errors.New("bad")
+	errBad := errBad
 	t.Run("Given Either[error, int] values", func(t *testing.T) {
 		t.Run("When ToResult converts a Right", func(t *testing.T) {
 			got := eithers.ToResult(monadz.Right[error](4))

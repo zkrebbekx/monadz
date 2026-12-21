@@ -2,6 +2,7 @@ package monadz_test
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strings"
 	"sync"
@@ -198,12 +199,12 @@ func TestTaskOnce(t *testing.T) {
 	t.Run("Given a Task that fails with its own error, wrapped with Once", func(t *testing.T) {
 		t.Run("When it runs twice", func(t *testing.T) {
 			var calls atomic.Int32
-			tk := tskCounter(&calls, tskErrBoom).Once()
+			tk := tskCounter(&calls, errTskBoom).Once()
 			a, b := tk.Run(ctx), tk.Run(ctx)
 			t.Run("Then the failure is cached", func(t *testing.T) {
 				tskEq(t, "calls", calls.Load(), int32(1))
-				if a.Err() != tskErrBoom || b.Err() != tskErrBoom {
-					t.Errorf("got %v and %v, want %v", a.Err(), b.Err(), tskErrBoom)
+				if !errors.Is(a.Err(), errTskBoom) || !errors.Is(b.Err(), errTskBoom) {
+					t.Errorf("got %v and %v, want %v", a.Err(), b.Err(), errTskBoom)
 				}
 			})
 		})
@@ -256,7 +257,7 @@ func TestTaskRetry(t *testing.T) {
 		t.Run("When Retry allows 5 attempts", func(t *testing.T) {
 			var calls atomic.Int32
 			var attempts []int
-			r := tskCounter(&calls, tskErrBoom, tskErrBoom).Retry(monadz.RetryPolicy{
+			r := tskCounter(&calls, errTskBoom, errTskBoom).Retry(monadz.RetryPolicy{
 				MaxAttempts: 5,
 				Backoff:     func(n int) time.Duration { attempts = append(attempts, n); return 0 },
 			}).Run(ctx)
@@ -271,19 +272,19 @@ func TestTaskRetry(t *testing.T) {
 	t.Run("Given a Task that always fails", func(t *testing.T) {
 		t.Run("When Retry allows 3 attempts", func(t *testing.T) {
 			var calls atomic.Int32
-			r := tskCounter(&calls, tskErrBoom, tskErrBoom, tskErrBoom, tskErrBoom).
+			r := tskCounter(&calls, errTskBoom, errTskBoom, errTskBoom, errTskBoom).
 				Retry(monadz.RetryPolicy{MaxAttempts: 3}).Run(ctx)
 			t.Run("Then the error tells 3 attempts and reaches the cause", func(t *testing.T) {
 				tskEq(t, "calls", calls.Load(), int32(3))
 				tskContains(t, r.Err().Error(), "after 3 attempt(s)")
-				tskIs(t, r.Err(), tskErrBoom)
+				tskIs(t, r.Err(), errTskBoom)
 			})
 		})
 
 		for _, n := range []int{1, 0, -3} {
 			t.Run("When MaxAttempts is "+map[int]string{1: "1", 0: "0", -3: "-3"}[n], func(t *testing.T) {
 				var calls atomic.Int32
-				r := tskCounter(&calls, tskErrBoom, tskErrBoom).Retry(monadz.RetryPolicy{MaxAttempts: n}).Run(ctx)
+				r := tskCounter(&calls, errTskBoom, errTskBoom).Retry(monadz.RetryPolicy{MaxAttempts: n}).Run(ctx)
 				t.Run("Then the work runs exactly once", func(t *testing.T) {
 					tskEq(t, "calls", calls.Load(), int32(1))
 					tskContains(t, r.Err().Error(), "after 1 attempt(s)")
@@ -294,16 +295,16 @@ func TestTaskRetry(t *testing.T) {
 		t.Run("When RetryIf returns false", func(t *testing.T) {
 			var calls atomic.Int32
 			var seen error
-			r := tskCounter(&calls, tskErrBoom, tskErrBoom).Retry(monadz.RetryPolicy{
+			r := tskCounter(&calls, errTskBoom, errTskBoom).Retry(monadz.RetryPolicy{
 				MaxAttempts: 5,
 				RetryIf:     func(err error) bool { seen = err; return false },
 			}).Run(ctx)
 			t.Run("Then it stops at once", func(t *testing.T) {
 				tskEq(t, "calls", calls.Load(), int32(1))
-				if seen != tskErrBoom {
-					t.Errorf("RetryIf got %v, want %v", seen, tskErrBoom)
+				if !errors.Is(seen, errTskBoom) {
+					t.Errorf("RetryIf got %v, want %v", seen, errTskBoom)
 				}
-				tskIs(t, r.Err(), tskErrBoom)
+				tskIs(t, r.Err(), errTskBoom)
 			})
 		})
 	})
@@ -339,7 +340,7 @@ func TestTaskRetry(t *testing.T) {
 			c, cancel := context.WithCancel(ctx)
 			time.AfterFunc(10*time.Millisecond, cancel)
 			start := time.Now()
-			r := tskCounter(&calls, tskErrBoom, tskErrBoom).Retry(monadz.RetryPolicy{
+			r := tskCounter(&calls, errTskBoom, errTskBoom).Retry(monadz.RetryPolicy{
 				MaxAttempts: 5,
 				Backoff:     monadz.ConstantBackoff(5 * time.Second),
 			}).Run(c)
@@ -351,7 +352,7 @@ func TestTaskRetry(t *testing.T) {
 				tskEq(t, "calls", calls.Load(), int32(1))
 				tskContains(t, r.Err().Error(), "after 1 attempt(s)")
 				tskIs(t, r.Err(), context.Canceled)
-				tskIs(t, r.Err(), tskErrBoom)
+				tskIs(t, r.Err(), errTskBoom)
 			})
 		})
 	})
@@ -363,11 +364,11 @@ func TestTaskRetry(t *testing.T) {
 			r := monadz.NewTask(func(context.Context) (int, error) {
 				calls.Add(1)
 				cancel()
-				return 0, tskErrBoom
+				return 0, errTskBoom
 			}).Retry(monadz.RetryPolicy{MaxAttempts: 5, RetryIf: func(error) bool { return true }}).Run(c)
 			t.Run("Then no further attempt runs", func(t *testing.T) {
 				tskEq(t, "calls", calls.Load(), int32(1))
-				tskIs(t, r.Err(), tskErrBoom)
+				tskIs(t, r.Err(), errTskBoom)
 			})
 		})
 	})
@@ -419,7 +420,7 @@ func TestSleep(t *testing.T) {
 				monadz.Sleep(c, 0),
 			}
 			t.Run("Then it returns at once with ctx.Err()", func(t *testing.T) {
-				if got[0] != nil || got[1] != nil || got[2] != context.Canceled {
+				if got[0] != nil || got[1] != nil || !errors.Is(got[2], context.Canceled) {
 					t.Errorf("got %v, want [nil nil context.Canceled]", got)
 				}
 			})
@@ -447,7 +448,7 @@ func TestSleep(t *testing.T) {
 			err := monadz.Sleep(c, 5*time.Second)
 			elapsed := time.Since(start)
 			t.Run("Then it returns ctx.Err() at once", func(t *testing.T) {
-				if err != context.Canceled || elapsed >= time.Second {
+				if !errors.Is(err, context.Canceled) || elapsed >= time.Second {
 					t.Errorf("got (%v, %v), want (context.Canceled, < 1s)", err, elapsed)
 				}
 			})

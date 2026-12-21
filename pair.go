@@ -16,7 +16,7 @@ type Pair[A, B any] struct {
 func PairOf[A, B any](a A, b B) Pair[A, B] { return Pair[A, B]{a, b} }
 
 // Unpack returns the two values.
-func (p Pair[A, B]) Unpack() (A, B) { return p.First, p.Second }
+func (p Pair[A, B]) Unpack() (first A, second B) { return p.First, p.Second }
 
 // Swap returns the Pair with the values in the other order.
 func (p Pair[A, B]) Swap() Pair[B, A] { return Pair[B, A]{p.Second, p.First} }
@@ -35,7 +35,7 @@ type Triple[A, B, C any] struct {
 func TripleOf[A, B, C any](a A, b B, c C) Triple[A, B, C] { return Triple[A, B, C]{a, b, c} }
 
 // Unpack returns the three values.
-func (t Triple[A, B, C]) Unpack() (A, B, C) { return t.First, t.Second, t.Third }
+func (t Triple[A, B, C]) Unpack() (first A, second B, third C) { return t.First, t.Second, t.Third }
 
 // String formats the Triple as "(a, b, c)".
 func (t Triple[A, B, C]) String() string {

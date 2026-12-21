@@ -3,6 +3,7 @@ package monadz_test
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/zkrebbekx/monadz"
@@ -30,10 +31,12 @@ import (
 // running them on several inputs. Writer is compared by Run.
 
 var (
-	eitErrOdd  = errors.New("odd")
-	eitErrNeg  = errors.New("negative")
-	eitLawInts = []int{-3, -1, 0, 1, 2, 4, 7, 10}
+	errEitOdd = errors.New("odd")
+	errEitNeg = errors.New("negative")
 )
+
+// eitLawInts returns the inputs the Either laws are checked over.
+func eitLawInts() []int { return []int{-3, -1, 0, 1, 2, 4, 7, 10} }
 
 func TestLawsOption(t *testing.T) {
 	half := func(n int) monadz.Option[int] {
@@ -50,10 +53,10 @@ func TestLawsOption(t *testing.T) {
 	}
 	t.Run("Given Option with Some as unit and two steps that can return None", func(t *testing.T) {
 		ms := []monadz.Option[int]{monadz.None[int]()}
-		for _, n := range eitLawInts {
+		for _, n := range eitLawInts() {
 			ms = append(ms, monadz.Some(n))
 		}
-		for _, a := range eitLawInts {
+		for _, a := range eitLawInts() {
 			t.Run(fmt.Sprintf("When left identity is checked for a=%d", a), func(t *testing.T) {
 				t.Run("Then Some(a).AndThen(f) equals f(a)", func(t *testing.T) {
 					wantDeep(t, monadz.Some(a).AndThen(half), half(a))
@@ -78,22 +81,22 @@ func TestLawsOption(t *testing.T) {
 func TestLawsResult(t *testing.T) {
 	half := func(n int) monadz.Result[int] {
 		if n%2 != 0 {
-			return monadz.Err[int](eitErrOdd)
+			return monadz.Err[int](errEitOdd)
 		}
 		return monadz.Ok(n / 2)
 	}
 	dec := func(n int) monadz.Result[int] {
 		if n <= 0 {
-			return monadz.Err[int](eitErrNeg)
+			return monadz.Err[int](errEitNeg)
 		}
 		return monadz.Ok(n - 1)
 	}
 	t.Run("Given Result with Ok as unit and two steps that can fail", func(t *testing.T) {
-		ms := []monadz.Result[int]{monadz.Err[int](eitErrLoad)}
-		for _, n := range eitLawInts {
+		ms := []monadz.Result[int]{monadz.Err[int](errEitLoad)}
+		for _, n := range eitLawInts() {
 			ms = append(ms, monadz.Ok(n))
 		}
-		for _, a := range eitLawInts {
+		for _, a := range eitLawInts() {
 			t.Run(fmt.Sprintf("When left identity is checked for a=%d", a), func(t *testing.T) {
 				t.Run("Then Ok(a).AndThen(f) equals f(a)", func(t *testing.T) {
 					wantDeep(t, monadz.Ok(a).AndThen(half), half(a))
@@ -131,10 +134,10 @@ func TestLawsEither(t *testing.T) {
 	unit := monadz.Right[string, int]
 	t.Run("Given Either with Right as unit and two steps that can return Left", func(t *testing.T) {
 		ms := []monadz.Either[string, int]{monadz.Left[string, int]("start"), {}}
-		for _, n := range eitLawInts {
+		for _, n := range eitLawInts() {
 			ms = append(ms, unit(n))
 		}
-		for _, a := range eitLawInts {
+		for _, a := range eitLawInts() {
 			t.Run(fmt.Sprintf("When left identity is checked for a=%d", a), func(t *testing.T) {
 				t.Run("Then Right(a).AndThen(f) equals f(a)", func(t *testing.T) {
 					wantDeep(t, unit(a).AndThen(half), half(a))
@@ -160,7 +163,7 @@ func TestLawsEither(t *testing.T) {
 // for any start state.
 func eitSameState[A any](t *testing.T, a, b monadz.State[int, A]) {
 	t.Helper()
-	for _, s := range eitLawInts {
+	for _, s := range eitLawInts() {
 		av, as := a.Run(s)
 		bv, bs := b.Run(s)
 		wantDeep(t, []any{av, as}, []any{bv, bs})
@@ -174,7 +177,7 @@ func TestLawsState(t *testing.T) {
 	}
 	// g multiplies the value by the state and doubles the state.
 	g := func(n int) monadz.State[int, string] {
-		return monadz.NewState(func(s int) (string, int) { return fmt.Sprint(n * s), s * 2 })
+		return monadz.NewState(func(s int) (string, int) { return strconv.Itoa(n * s), s * 2 })
 	}
 	t.Run("Given State with StateOf as unit and two steps that read and change the state", func(t *testing.T) {
 		ms := map[string]monadz.State[int, int]{
@@ -183,7 +186,7 @@ func TestLawsState(t *testing.T) {
 			"tick":        monadz.NewState(func(s int) (int, int) { return s * 10, s - 1 }),
 			"ModifyState": monadz.ModifyState(eitDouble).Map(func(monadz.Unit) int { return 1 }),
 		}
-		for _, a := range eitLawInts {
+		for _, a := range eitLawInts() {
 			t.Run(fmt.Sprintf("When left identity is checked for a=%d", a), func(t *testing.T) {
 				t.Run("Then StateOf(a).AndThen(f) runs the same as f(a) on every start state", func(t *testing.T) {
 					eitSameState(t, monadz.StateOf[int](a).AndThen(f), f(a))
@@ -209,7 +212,7 @@ func TestLawsState(t *testing.T) {
 // environment.
 func eitSameReader[A any](t *testing.T, a, b monadz.Reader[int, A]) {
 	t.Helper()
-	for _, env := range eitLawInts {
+	for _, env := range eitLawInts() {
 		wantDeep(t, a.Run(env), b.Run(env))
 	}
 }
@@ -228,7 +231,7 @@ func TestLawsReader(t *testing.T) {
 			"NewReader":   monadz.NewReader(func(env int) int { return env * env }),
 			"Local":       monadz.Ask[int]().Local(func(env int) int { return env + 1 }),
 		}
-		for _, a := range eitLawInts {
+		for _, a := range eitLawInts() {
 			t.Run(fmt.Sprintf("When left identity is checked for a=%d", a), func(t *testing.T) {
 				t.Run("Then ReaderOf(a).AndThen(f) runs the same as f(a)", func(t *testing.T) {
 					eitSameReader(t, monadz.ReaderOf[int](a).AndThen(f), f(a))
@@ -269,9 +272,9 @@ func TestLawsWriter(t *testing.T) {
 	}
 	g := func(n int) monadz.Writer[string, string] {
 		if n%2 == 0 {
-			return monadz.NewWriter[string](fmt.Sprint(n))
+			return monadz.NewWriter[string](strconv.Itoa(n))
 		}
-		return monadz.NewWriter(fmt.Sprint(n), "g:odd", fmt.Sprintf("g(%d)", n))
+		return monadz.NewWriter(strconv.Itoa(n), "g:odd", fmt.Sprintf("g(%d)", n))
 	}
 	t.Run("Given Writer with an empty-log NewWriter as unit and two logging steps", func(t *testing.T) {
 		ms := map[string]monadz.Writer[string, int]{
@@ -281,7 +284,7 @@ func TestLawsWriter(t *testing.T) {
 			"Censored":     monadz.NewWriter(9, "x").Censor(func([]string) []string { return nil }),
 			"chained(7,8)": monadz.NewWriter(7, "seven").AndThen(func(n int) monadz.Writer[string, int] { return monadz.NewWriter(n+1, "eight") }),
 		}
-		for _, a := range eitLawInts {
+		for _, a := range eitLawInts() {
 			t.Run(fmt.Sprintf("When left identity is checked for a=%d", a), func(t *testing.T) {
 				t.Run("Then unit(a).AndThen(f) gives the same value and log as f(a)", func(t *testing.T) {
 					eitSameWriter(t, unit(a).AndThen(f), f(a))

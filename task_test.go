@@ -13,7 +13,7 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
-var tskErrBoom = errors.New("boom")
+var errTskBoom = errors.New("boom")
 
 // tskMustPanic calls f and returns the value that f panicked with. It fails
 // the test if f does not panic.
@@ -22,7 +22,7 @@ func tskMustPanic(t *testing.T, f func()) (p any) {
 	defer func() {
 		p = recover()
 		if p == nil {
-			t.Fatalf("got no panic, want a panic")
+			t.Fatal("got no panic, want a panic")
 		}
 	}()
 	f()
@@ -31,7 +31,7 @@ func tskMustPanic(t *testing.T, f func()) (p any) {
 
 // tskPanicError asserts that p is a *monadz.PanicError that crossed
 // goroutines with the value want.
-func tskPanicError(t *testing.T, p any, want any) {
+func tskPanicError(t *testing.T, p, want any) {
 	t.Helper()
 	pe, ok := p.(*monadz.PanicError)
 	if !ok {
@@ -91,8 +91,9 @@ func TestTaskConstructors(t *testing.T) {
 	ctx := context.Background()
 	t.Run("Given NewTask with a Go-shaped function", func(t *testing.T) {
 		t.Run("When Run is called", func(t *testing.T) {
-			var got context.Context
-			r := monadz.NewTask(func(c context.Context) (int, error) { got = c; return 7, nil }).Run(ctx)
+			seen := make(chan context.Context, 1)
+			r := monadz.NewTask(func(c context.Context) (int, error) { seen <- c; return 7, nil }).Run(ctx)
+			got := <-seen
 			t.Run("Then it returns the value and passes the ctx", func(t *testing.T) {
 				tskEq(t, "value", r.Must(), 7)
 				if got != ctx {
@@ -101,10 +102,10 @@ func TestTaskConstructors(t *testing.T) {
 			})
 		})
 		t.Run("When the function fails", func(t *testing.T) {
-			r := monadz.NewTask(func(context.Context) (int, error) { return 0, tskErrBoom }).Run(ctx)
+			r := monadz.NewTask(func(context.Context) (int, error) { return 0, errTskBoom }).Run(ctx)
 			t.Run("Then Run returns the error", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 			})
 		})
@@ -122,15 +123,15 @@ func TestTaskConstructors(t *testing.T) {
 		t.Run("When each runs", func(t *testing.T) {
 			res := monadz.NewTaskResult(func(context.Context) monadz.Result[string] { return monadz.Ok("hi") }).Run(ctx)
 			ok := monadz.TaskOk(3).Run(ctx)
-			bad := monadz.TaskErr[int](tskErrBoom).Run(ctx)
+			bad := monadz.TaskErr[int](errTskBoom).Run(ctx)
 			nilErr := monadz.TaskErr[int](nil).Run(ctx)
 			t.Run("Then each gives its value or error", func(t *testing.T) {
 				tskEq(t, "NewTaskResult", res.Must(), "hi")
 				tskEq(t, "TaskOk", ok.Must(), 3)
-				if bad.Err() != tskErrBoom {
-					t.Errorf("TaskErr: got %v, want %v", bad.Err(), tskErrBoom)
+				if !errors.Is(bad.Err(), errTskBoom) {
+					t.Errorf("TaskErr: got %v, want %v", bad.Err(), errTskBoom)
 				}
-				if nilErr.Err() != monadz.ErrNilError {
+				if !errors.Is(nilErr.Err(), monadz.ErrNilError) {
 					t.Errorf("TaskErr(nil): got %v, want ErrNilError", nilErr.Err())
 				}
 			})
@@ -178,7 +179,7 @@ func TestTaskConstructors(t *testing.T) {
 func TestTaskTransformations(t *testing.T) {
 	ctx := context.Background()
 	good := monadz.TaskOk(2)
-	bad := monadz.TaskErr[int](tskErrBoom)
+	bad := monadz.TaskErr[int](errTskBoom)
 
 	t.Run("Given a successful Task and a failing Task", func(t *testing.T) {
 		t.Run("When Map is applied", func(t *testing.T) {
@@ -186,8 +187,8 @@ func TestTaskTransformations(t *testing.T) {
 			b := bad.Map(func(int) string { panic("must not run") }).Run(ctx)
 			t.Run("Then it changes the value and keeps the error", func(t *testing.T) {
 				tskEq(t, "value", g.Must(), "xx")
-				if b.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", b.Err(), tskErrBoom)
+				if !errors.Is(b.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", b.Err(), errTskBoom)
 				}
 			})
 		})
@@ -200,13 +201,13 @@ func TestTaskTransformations(t *testing.T) {
 				seen = c.Value(key{})
 				return "n" + strings.Repeat("!", v), nil
 			}).Run(c)
-			f := good.Then(func(context.Context, int) (string, error) { return "", tskErrBoom }).Run(ctx)
+			f := good.Then(func(context.Context, int) (string, error) { return "", errTskBoom }).Run(ctx)
 			b := bad.Then(func(context.Context, int) (string, error) { panic("must not run") }).Run(ctx)
 			t.Run("Then the step gets the ctx and errors pass through", func(t *testing.T) {
 				tskEq(t, "value", g.Must(), "n!!")
 				tskEq(t, "ctx value", seen, "v")
-				if f.Err() != tskErrBoom || b.Err() != tskErrBoom {
-					t.Errorf("got %v and %v, want %v", f.Err(), b.Err(), tskErrBoom)
+				if !errors.Is(f.Err(), errTskBoom) || !errors.Is(b.Err(), errTskBoom) {
+					t.Errorf("got %v and %v, want %v", f.Err(), b.Err(), errTskBoom)
 				}
 			})
 		})
@@ -216,23 +217,23 @@ func TestTaskTransformations(t *testing.T) {
 			b := bad.AndThen(func(int) monadz.Task[int] { panic("must not run") }).Run(ctx)
 			t.Run("Then it runs the next Task only after a success", func(t *testing.T) {
 				tskEq(t, "value", g.Must(), 20)
-				if b.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", b.Err(), tskErrBoom)
+				if !errors.Is(b.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", b.Err(), errTskBoom)
 				}
 			})
 		})
 
 		t.Run("When MapErr and Wrap are applied", func(t *testing.T) {
-			other := errors.New("other")
+			other := errOther
 			m := bad.MapErr(func(error) error { return other }).Run(ctx)
 			w := bad.Wrap("load").Run(ctx)
 			g := good.Wrap("load").Run(ctx)
 			t.Run("Then the error changes and the value stays", func(t *testing.T) {
-				if m.Err() != other {
+				if !errors.Is(m.Err(), other) {
 					t.Errorf("MapErr: got %v, want %v", m.Err(), other)
 				}
 				tskEq(t, "Wrap message", w.Err().Error(), "load: boom")
-				tskIs(t, w.Err(), tskErrBoom)
+				tskIs(t, w.Err(), errTskBoom)
 				tskEq(t, "Wrap value", g.Must(), 2)
 			})
 		})
@@ -244,8 +245,8 @@ func TestTaskTransformations(t *testing.T) {
 			bad.Inspect(func(int) { panic("no") }).InspectErr(func(err error) { e = err }).Run(ctx)
 			t.Run("Then each callback sees only its own case", func(t *testing.T) {
 				tskEq(t, "Inspect", v, 2)
-				if e != tskErrBoom {
-					t.Errorf("InspectErr: got %v, want %v", e, tskErrBoom)
+				if !errors.Is(e, errTskBoom) {
+					t.Errorf("InspectErr: got %v, want %v", e, errTskBoom)
 				}
 			})
 		})
@@ -271,7 +272,7 @@ func TestTaskZipWith(t *testing.T) {
 		var wg sync.WaitGroup
 		wg.Add(2)
 		barrier := func(v int) monadz.Task[int] {
-			return monadz.NewTask(func(ctx context.Context) (int, error) {
+			return monadz.NewTask(func(_ context.Context) (int, error) {
 				wg.Done()
 				wg.Wait() // passes only when the other Task also runs
 				return v, nil
@@ -302,7 +303,7 @@ func TestTaskZipWith(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				started, stopped := make(chan struct{}), make(chan struct{})
 				// The failing Task fails only after the other Task runs.
-				failing := monadz.NewTask(func(context.Context) (int, error) { <-started; return 0, tskErrBoom })
+				failing := monadz.NewTask(func(context.Context) (int, error) { <-started; return 0, errTskBoom })
 				var tk monadz.Task[int]
 				if failFirst {
 					tk = failing.ZipWith(tskWaitCtx(started, stopped), sum)
@@ -312,8 +313,8 @@ func TestTaskZipWith(t *testing.T) {
 				r := tk.Run(ctx)
 				closed := tskClosed(stopped)
 				t.Run("Then the other is canceled and stopped, and the failure returns", func(t *testing.T) {
-					if r.Err() != tskErrBoom {
-						t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+					if !errors.Is(r.Err(), errTskBoom) {
+						t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 					}
 					if !closed {
 						t.Error("got a running Task after ZipWith returned, want it stopped")

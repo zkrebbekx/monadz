@@ -2,21 +2,21 @@ package monadz
 
 import "fmt"
 
-// earlyErr is the signal that Result.Try sends to Do.
-type earlyErr struct{ err error }
+// earlyError is the signal that Result.Try sends to Do.
+type earlyError struct{ err error }
 
-func (e *earlyErr) Error() string {
+func (e *earlyError) Error() string {
 	return fmt.Sprintf("monadz: Result.Try failed outside monadz.Do: %v", e.err)
 }
 
-// earlyNone is the signal that Option.Try sends to Do or DoOption.
-type earlyNone struct{}
+// earlyNoneError is the signal that Option.Try sends to Do or DoOption.
+type earlyNoneError struct{}
 
-func (*earlyNone) Error() string {
+func (*earlyNoneError) Error() string {
 	return "monadz: Option.Try got None outside monadz.Do or monadz.DoOption"
 }
 
-var noneSignal = &earlyNone{}
+var errNoneSignal = &earlyNoneError{}
 
 // Do runs f and returns its value as Ok. Inside f, call Try on a Result or an
 // Option to get its value. If the Result is Err or the Option is None, Try
@@ -49,11 +49,13 @@ func Do[T any](f func() T) (res Result[T]) {
 	defer func() {
 		if p := recover(); p != nil {
 			switch s := p.(type) {
-			case *earlyErr:
+			case *earlyError:
 				res = Err[T](s.err)
-			case *earlyNone:
+			case *earlyNoneError:
 				res = Err[T](ErrNone)
 			default:
+				// It re-raises a panic from the caller's function, so a bug still crashes.
+				// ast-grep-ignore: no-panic-in-library
 				panic(p)
 			}
 		}
@@ -84,10 +86,12 @@ func DoRecover[T any](f func() T) (res Result[T]) {
 func DoOption[T any](f func() T) (res Option[T]) {
 	defer func() {
 		if p := recover(); p != nil {
-			if _, ok := p.(*earlyNone); ok {
+			if _, ok := p.(*earlyNoneError); ok {
 				res = None[T]()
 				return
 			}
+			// It re-raises a panic from the caller's function, so a bug still crashes.
+			// ast-grep-ignore: no-panic-in-library
 			panic(p)
 		}
 	}()

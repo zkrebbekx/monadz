@@ -4,7 +4,7 @@
 //     Lefts and Rights keep only one side.
 //   - Collect returns Right of every Right value, or the first Left.
 //   - Flatten joins an Either that holds an Either. It is a function, because
-//     a method receiver cannot be Either[L, Either[L, R]].
+//     a method receiver cannot be Either[L, R]].
 //   - ToResult changes an Either[error, R] into a Result[R].
 //
 // The functions take an iter.Seq, so slices.Values works directly:
@@ -21,7 +21,7 @@ import (
 
 // Partition splits the Eithers into the Left values and the Right values,
 // in order. (Haskell: partitionEithers.)
-func Partition[L, R any](seq iter.Seq[monadz.Either[L, R]]) ([]L, []R) {
+func Partition[L, R any](seq iter.Seq[monadz.Either[L, R]]) (lefts []L, rights []R) {
 	var ls []L
 	var rs []R
 	for e := range seq {
