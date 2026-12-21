@@ -2,6 +2,7 @@ package monadz_test
 
 import (
 	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/zkrebbekx/monadz"
@@ -70,14 +71,14 @@ func TestStatePrimitives(t *testing.T) {
 			})
 		})
 		t.Run("When GetStateWith reads a projection", func(t *testing.T) {
-			a, s := monadz.GetStateWith(func(n int) string { return fmt.Sprint(n * n) }).Run(start)
+			a, s := monadz.GetStateWith(func(n int) string { return strconv.Itoa(n * n) }).Run(start)
 			t.Run("Then the value is the projection and the state does not change", func(t *testing.T) {
 				wantDeep(t, a, "25")
 				wantDeep(t, s, 5)
 			})
 		})
 		t.Run("When NewState wraps a function and Eval and Exec run it", func(t *testing.T) {
-			m := monadz.NewState(func(s int) (string, int) { return fmt.Sprint(s), s + 1 })
+			m := monadz.NewState(func(s int) (string, int) { return strconv.Itoa(s), s + 1 })
 			t.Run("Then Eval returns only the value and Exec only the state", func(t *testing.T) {
 				wantDeep(t, m.Eval(start), "5")
 				wantDeep(t, m.Exec(start), 6)

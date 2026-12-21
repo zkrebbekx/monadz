@@ -16,7 +16,7 @@ var errOptTest = errors.New("options test error")
 
 // optCounted returns a sequence over items and a pointer to the number of
 // items that the sequence produced.
-func optCounted[T any](items ...T) (iter.Seq[T], *int) {
+func optCounted[T any](items ...T) (seq iter.Seq[T], pulls *int) {
 	n := 0
 	return func(yield func(T) bool) {
 		for _, v := range items {
@@ -328,6 +328,6 @@ func optNil(t *testing.T, v any) {
 func optNotNil(t *testing.T, v any) {
 	t.Helper()
 	if optIsNil(v) {
-		t.Errorf("got nil, want a non-nil value")
+		t.Error("got nil, want a non-nil value")
 	}
 }

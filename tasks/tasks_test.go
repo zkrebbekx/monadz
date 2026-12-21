@@ -5,17 +5,25 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/zkrebbekx/monadz"
 	"github.com/zkrebbekx/monadz/tasks"
 )
 
-var tskErrBoom = errors.New("boom")
+// Errors that this file's tests inject.
+var (
+	errE1 = errors.New("e1")
+	errE2 = errors.New("e2")
+	errE3 = errors.New("e3")
+)
+
+var errTskBoom = errors.New("boom")
 
 // tskTracker counts the tasks that started, run now, and stopped, and the
 // largest number that ran at the same time.
@@ -42,7 +50,15 @@ func (tr *tskTracker) leave() {
 // waitFor blocks until n tasks have started.
 func (tr *tskTracker) waitFor(n int32) {
 	for tr.started.Load() < n {
-		time.Sleep(100 * time.Microsecond)
+		runtime.Gosched()
+	}
+}
+
+// waitStopped blocks until n tasks have stopped. A gate that calls it makes
+// its task finish after n others, in a fixed order.
+func (tr *tskTracker) waitStopped(n int32) {
+	for tr.stopped.Load() < n {
+		runtime.Gosched()
 	}
 }
 
@@ -106,7 +122,7 @@ func tskMustPanic(t *testing.T, f func()) (p any) {
 	defer func() {
 		p = recover()
 		if p == nil {
-			t.Fatalf("got no panic, want a panic")
+			t.Fatal("got no panic, want a panic")
 		}
 	}()
 	f()
@@ -147,8 +163,8 @@ func TestAll(t *testing.T) {
 	t.Run("Given three tasks that finish in reverse order", func(t *testing.T) {
 		tr := &tskTracker{}
 		ts := []monadz.Task[int]{
-			tr.gated(0, nil, func() { tr.waitFor(3); time.Sleep(2 * time.Millisecond) }),
-			tr.gated(1, nil, func() { tr.waitFor(3); time.Sleep(time.Millisecond) }),
+			tr.gated(0, nil, func() { tr.waitFor(3); tr.waitStopped(2) }),
+			tr.gated(1, nil, func() { tr.waitFor(3); tr.waitStopped(1) }),
 			tr.value(2),
 		}
 		t.Run("When All runs", func(t *testing.T) {
@@ -173,13 +189,13 @@ func TestAll(t *testing.T) {
 
 	t.Run("Given one failing task and two tasks that wait for ctx", func(t *testing.T) {
 		tr := &tskTracker{}
-		ts := []monadz.Task[int]{tr.waitCtx(), tr.failAfter(3, tskErrBoom), tr.waitCtx()}
+		ts := []monadz.Task[int]{tr.waitCtx(), tr.failAfter(3, errTskBoom), tr.waitCtx()}
 		t.Run("When All runs", func(t *testing.T) {
 			r := tasks.All(ts...).Run(ctx)
 			stopped := tr.stopped.Load()
 			t.Run("Then the failure returns and every task stopped before All returned", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "stopped", stopped, int32(3))
 			})
@@ -224,7 +240,7 @@ func TestAllLimit(t *testing.T) {
 			ts[i] = monadz.NewTask(func(context.Context) (int, error) {
 				tr.enter()
 				defer tr.leave()
-				time.Sleep(time.Millisecond) // gives other tasks time to overlap
+				runtime.Gosched() // gives other tasks a chance to overlap
 				return i * i, nil
 			})
 		}
@@ -246,12 +262,12 @@ func TestAllLimit(t *testing.T) {
 
 	t.Run("Given 4 tasks where the second fails", func(t *testing.T) {
 		tr := &tskTracker{}
-		ts := []monadz.Task[int]{tr.value(1), tr.gated(0, tskErrBoom, nil), tr.value(3), tr.value(4)}
+		ts := []monadz.Task[int]{tr.value(1), tr.gated(0, errTskBoom, nil), tr.value(3), tr.value(4)}
 		t.Run("When Limit(1) runs them", func(t *testing.T) {
 			r := tasks.AllLimit(1, ts...).Run(ctx)
 			t.Run("Then no new task starts after the failure", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "started", tr.started.Load(), int32(2))
 				tr.checkStopped(t)
@@ -292,8 +308,8 @@ func TestAllSettled(t *testing.T) {
 		tr := &tskTracker{}
 		failed := make(chan struct{})
 		ts := []monadz.Task[int]{
-			monadz.NewTask(func(context.Context) (int, error) { defer close(failed); return 0, tskErrBoom }),
-			tr.gated(2, nil, func() { <-failed; time.Sleep(time.Millisecond) }),
+			monadz.NewTask(func(context.Context) (int, error) { defer close(failed); return 0, errTskBoom }),
+			tr.gated(2, nil, func() { <-failed; tr.waitStopped(1) }),
 			tr.gated(3, nil, func() { <-failed }),
 		}
 		t.Run("When AllSettled runs", func(t *testing.T) {
@@ -303,8 +319,8 @@ func TestAllSettled(t *testing.T) {
 				if len(rs) != 3 {
 					t.Fatalf("got %d results, want 3", len(rs))
 				}
-				if rs[0].Err() != tskErrBoom {
-					t.Errorf("result 0: got %v, want %v", rs[0].Err(), tskErrBoom)
+				if !errors.Is(rs[0].Err(), errTskBoom) {
+					t.Errorf("result 0: got %v, want %v", rs[0].Err(), errTskBoom)
 				}
 				tskEq(t, "result 1", rs[1].Must(), 2)
 				tskEq(t, "result 2", rs[2].Must(), 3)
@@ -331,8 +347,8 @@ func TestAny(t *testing.T) {
 	t.Run("Given one success, one failure, and two tasks that wait for ctx", func(t *testing.T) {
 		tr := &tskTracker{}
 		ts := []monadz.Task[int]{
-			tr.waitCtx(), tr.failAfter(4, tskErrBoom),
-			tr.gated(7, nil, func() { tr.waitFor(4); time.Sleep(time.Millisecond) }), tr.waitCtx(),
+			tr.waitCtx(), tr.failAfter(4, errTskBoom),
+			tr.gated(7, nil, func() { tr.waitFor(4); tr.waitStopped(1) }), tr.waitCtx(),
 		}
 		t.Run("When Any runs", func(t *testing.T) {
 			r := tasks.Any(ts...).Run(ctx)
@@ -346,10 +362,10 @@ func TestAny(t *testing.T) {
 
 	t.Run("Given three tasks that fail in reverse order", func(t *testing.T) {
 		tr := &tskTracker{}
-		e1, e2, e3 := errors.New("e1"), errors.New("e2"), errors.New("e3")
+		e1, e2, e3 := errE1, errE2, errE3
 		ts := []monadz.Task[int]{
-			tr.gated(0, e1, func() { tr.waitFor(3); time.Sleep(2 * time.Millisecond) }),
-			tr.gated(0, e2, func() { tr.waitFor(3); time.Sleep(time.Millisecond) }),
+			tr.gated(0, e1, func() { tr.waitFor(3); tr.waitStopped(2) }),
+			tr.gated(0, e2, func() { tr.waitFor(3); tr.waitStopped(1) }),
 			tr.gated(0, e3, nil),
 		}
 		t.Run("When Any runs", func(t *testing.T) {
@@ -389,13 +405,13 @@ func TestRace(t *testing.T) {
 
 	t.Run("Given a failure that stops first and two tasks that wait for ctx", func(t *testing.T) {
 		tr := &tskTracker{}
-		ts := []monadz.Task[int]{tr.waitCtx(), tr.failAfter(3, tskErrBoom), tr.waitCtx()}
+		ts := []monadz.Task[int]{tr.waitCtx(), tr.failAfter(3, errTskBoom), tr.waitCtx()}
 		t.Run("When Race runs", func(t *testing.T) {
 			r := tasks.Race(ts...).Run(ctx)
 			stopped := tr.stopped.Load()
 			t.Run("Then the failure wins and the others are canceled and stopped", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "stopped", stopped, int32(3))
 			})
@@ -442,11 +458,11 @@ func TestTraverse(t *testing.T) {
 
 	t.Run("Given 8 items and a function that succeeds", func(t *testing.T) {
 		tr := &tskTracker{}
-		f := func(ctx context.Context, v int) (string, error) {
+		f := func(_ context.Context, v int) (string, error) {
 			tr.enter()
 			defer tr.leave()
-			time.Sleep(time.Millisecond)
-			return fmt.Sprint(v * 10), nil
+			runtime.Gosched() // gives other calls a chance to overlap
+			return strconv.Itoa(v * 10), nil
 		}
 		t.Run("When Traverse runs with a limit of 2", func(t *testing.T) {
 			r := tasks.Traverse(slices.Values(items), 2, f).Run(ctx)
@@ -461,19 +477,19 @@ func TestTraverse(t *testing.T) {
 
 	t.Run("Given 8 items and a function that fails on item 2", func(t *testing.T) {
 		tr := &tskTracker{}
-		f := func(ctx context.Context, v int) (int, error) {
+		f := func(_ context.Context, v int) (int, error) {
 			tr.enter()
 			defer tr.leave()
 			if v == 2 {
-				return 0, tskErrBoom
+				return 0, errTskBoom
 			}
 			return v, nil
 		}
 		t.Run("When Traverse runs with a limit of 1", func(t *testing.T) {
 			r := tasks.Traverse(slices.Values(items), 1, f).Run(ctx)
 			t.Run("Then it stops at the failure and starts no new call", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "started", tr.started.Load(), int32(2))
 			})
@@ -487,7 +503,7 @@ func TestTraverse(t *testing.T) {
 			defer tr.leave()
 			if v == 5 {
 				tr.waitFor(8)
-				return 0, tskErrBoom
+				return 0, errTskBoom
 			}
 			<-ctx.Done()
 			return 0, ctx.Err()
@@ -496,8 +512,8 @@ func TestTraverse(t *testing.T) {
 			r := tasks.Traverse(slices.Values(items), 0, f).Run(ctx)
 			stopped := tr.stopped.Load()
 			t.Run("Then the calls in progress are canceled and the failure returns", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "stopped", stopped, int32(8))
 			})
@@ -519,13 +535,13 @@ func TestZip(t *testing.T) {
 
 	t.Run("Given a task that waits for ctx and a failing task", func(t *testing.T) {
 		tr := &tskTracker{}
-		failing := monadz.NewTask(func(context.Context) (string, error) { tr.waitFor(1); return "", tskErrBoom })
+		failing := monadz.NewTask(func(context.Context) (string, error) { tr.waitFor(1); return "", errTskBoom })
 		t.Run("When Zip runs", func(t *testing.T) {
 			r := tasks.Zip(tr.waitCtx(), failing).Run(ctx)
 			stopped := tr.stopped.Load()
 			t.Run("Then the other is canceled and the failure returns", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "stopped", stopped, int32(1))
 			})
@@ -543,13 +559,13 @@ func TestZip(t *testing.T) {
 
 	t.Run("Given two tasks that wait for ctx and a third that fails", func(t *testing.T) {
 		tr := &tskTracker{}
-		failing := monadz.NewTask(func(context.Context) (bool, error) { tr.waitFor(2); return false, tskErrBoom })
+		failing := monadz.NewTask(func(context.Context) (bool, error) { tr.waitFor(2); return false, errTskBoom })
 		t.Run("When Zip3 runs", func(t *testing.T) {
 			r := tasks.Zip3(tr.waitCtx(), tr.waitCtx(), failing).Run(ctx)
 			stopped := tr.stopped.Load()
 			t.Run("Then the first two are canceled and the failure returns", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 				tskEq(t, "stopped", stopped, int32(2))
 			})

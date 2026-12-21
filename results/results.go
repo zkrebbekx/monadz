@@ -28,6 +28,9 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
+// errNoArguments is the error of First with no arguments.
+var errNoArguments = errors.New("results: First with no arguments")
+
 // Zip returns Ok of both values if both are Ok, else the first failure.
 //
 // Zip is a function, not a method: in Go 1.27 a method of Result[T] cannot
@@ -201,7 +204,7 @@ func First[T any](rs ...monadz.Result[T]) monadz.Result[T] {
 		errs = append(errs, r.Err())
 	}
 	if len(errs) == 0 {
-		return monadz.Err[T](errors.New("results: First with no arguments"))
+		return monadz.Err[T](errNoArguments)
 	}
 	return monadz.Err[T](errors.Join(errs...))
 }

@@ -97,7 +97,8 @@ func (o *Option[T]) Scan(src any) error {
 // other T, Value returns an error.
 func (o Option[T]) Value() (driver.Value, error) {
 	if !o.ok {
-		return nil, nil
+		// driver.Valuer's contract: a nil value with a nil error is NULL.
+		return nil, nil //nolint:nilnil // see above.
 	}
 	return driver.DefaultParameterConverter.ConvertValue(o.value)
 }

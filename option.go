@@ -96,6 +96,8 @@ func (o Option[T]) Get() (T, bool) { return o.value, o.ok }
 // Must returns the value, or panics with ErrNone. (Rust: unwrap.)
 func (o Option[T]) Must() T {
 	if !o.ok {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(ErrNone)
 	}
 	return o.value
@@ -104,6 +106,8 @@ func (o Option[T]) Must() T {
 // Expect returns the value, or panics with msg. (Rust: expect.)
 func (o Option[T]) Expect(msg string) T {
 	if !o.ok {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(fmt.Errorf("%s: %w", msg, ErrNone))
 	}
 	return o.value
@@ -143,7 +147,9 @@ func (o Option[T]) Ptr() *T {
 // See Do.
 func (o Option[T]) Try() T {
 	if !o.ok {
-		panic(noneSignal)
+		// Try unwinds to the enclosing Do with a panic, and Do recovers it.
+		// ast-grep-ignore: no-panic-in-library
+		panic(errNoneSignal)
 	}
 	return o.value
 }

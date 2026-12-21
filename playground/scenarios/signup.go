@@ -107,8 +107,7 @@ func statusFor(err error) int {
 	case errors.Is(err, ErrDatabase):
 		return http.StatusServiceUnavailable
 	default:
-		var fe *monadz.FieldError
-		if errors.As(err, &fe) {
+		if _, ok := errors.AsType[*monadz.FieldError](err); ok {
 			return http.StatusUnprocessableEntity
 		}
 		return http.StatusInternalServerError
@@ -242,8 +241,7 @@ func RunValidation(in SignupInput) ValidationTrace {
 }
 
 func fieldMessage(err error) FieldMessage {
-	var fe *monadz.FieldError
-	if errors.As(err, &fe) {
+	if fe, ok := errors.AsType[*monadz.FieldError](err); ok {
 		return FieldMessage{Field: fe.Field, Message: fe.Err.Error()}
 	}
 	return FieldMessage{Message: err.Error()}

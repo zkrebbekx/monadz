@@ -9,7 +9,7 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
-var optErrTest = errors.New("opt test error")
+var errOptTest = errors.New("opt test error")
 
 func optIsEven(n int) bool { return n%2 == 0 }
 
@@ -406,10 +406,10 @@ func TestOptionConversion(t *testing.T) {
 		some, none := monadz.Some(1), monadz.None[int]()
 		t.Run("When OkOr is called", func(t *testing.T) {
 			t.Run("Then Some gives Ok and None gives Err", func(t *testing.T) {
-				v, err := some.OkOr(optErrTest).Get()
+				v, err := some.OkOr(errOptTest).Get()
 				wantDeep(t, v, 1)
 				wantNil(t, err)
-				wantDeep(t, none.OkOr(optErrTest).Err(), optErrTest)
+				wantDeep(t, none.OkOr(errOptTest).Err(), errOptTest)
 			})
 			t.Run("Then None with a nil error gives ErrNilError, not Ok", func(t *testing.T) {
 				wantDeep(t, none.OkOr(nil).Err(), monadz.ErrNilError)
@@ -417,7 +417,7 @@ func TestOptionConversion(t *testing.T) {
 		})
 		t.Run("When OkOrElse is called", func(t *testing.T) {
 			calls := 0
-			f := func() error { calls++; return optErrTest }
+			f := func() error { calls++; return errOptTest }
 			t.Run("Then Some gives Ok and does not call f", func(t *testing.T) {
 				calls = 0
 				wantDeep(t, some.OkOrElse(f).IsOk(), true)
@@ -425,7 +425,7 @@ func TestOptionConversion(t *testing.T) {
 			})
 			t.Run("Then None gives Err(f())", func(t *testing.T) {
 				calls = 0
-				wantDeep(t, none.OkOrElse(f).Err(), optErrTest)
+				wantDeep(t, none.OkOrElse(f).Err(), errOptTest)
 				wantDeep(t, calls, 1)
 			})
 		})

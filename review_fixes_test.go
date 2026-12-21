@@ -16,6 +16,13 @@ import (
 	"github.com/zkrebbekx/monadz/tasks"
 )
 
+// Errors that this file's tests inject.
+var (
+	errRealFailure = errors.New("real failure")
+	errDown        = errors.New("down")
+	errTooSmall    = errors.New("too small")
+)
+
 func fixRecover(f func()) (p any) {
 	defer func() { p = recover() }()
 	f()
@@ -36,7 +43,7 @@ func TestGoexitIsNeverSuccess(t *testing.T) {
 		})
 
 		t.Run("When tasks.Any races it against a failure", func(t *testing.T) {
-			r := tasks.Any(exiter, monadz.TaskErr[int](errors.New("real failure"))).Run(context.Background())
+			r := tasks.Any(exiter, monadz.TaskErr[int](errRealFailure)).Run(context.Background())
 			t.Run("Then Any fails, and the Goexit is not a winner", func(t *testing.T) {
 				if r.IsOk() {
 					t.Fatalf("got %v, want a failure", r)
@@ -209,7 +216,7 @@ func TestFutureEdges(t *testing.T) {
 
 func TestTaskWrapfAndEnsure(t *testing.T) {
 	ctx := context.Background()
-	base := errors.New("down")
+	base := errDown
 
 	t.Run("Given a failing Task", func(t *testing.T) {
 		r := monadz.TaskErr[int](base).Wrapf("load tenant %s", "acme").Run(ctx)
@@ -221,7 +228,7 @@ func TestTaskWrapfAndEnsure(t *testing.T) {
 	})
 
 	t.Run("Given a Task that succeeds with 3", func(t *testing.T) {
-		errSmall := errors.New("too small")
+		errSmall := errTooSmall
 		t.Run("When Ensure requires a value above 5", func(t *testing.T) {
 			r := monadz.TaskOk(3).Ensure(func(n int) bool { return n > 5 }, errSmall).Run(ctx)
 			t.Run("Then the Task fails with the given error", func(t *testing.T) {

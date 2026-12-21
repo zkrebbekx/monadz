@@ -10,6 +10,12 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
+// Errors that this file's tests inject.
+var (
+	errNoPlan      = errors.New("no plan")
+	errUnavailable = errors.New("unavailable")
+)
+
 // An Option holds a value or nothing. Map, Filter, and ValueOr work on it
 // without a check for nil or a second bool.
 func ExampleOption() {
@@ -51,7 +57,7 @@ func ExampleResult_Then() {
 // Inside Do, Try returns the value of a Result or an Option. On a failure,
 // Try stops the block and Do returns the error.
 func ExampleDo() {
-	errNoPlan := errors.New("no plan")
+	errNoPlan := errNoPlan
 	plans := map[string]int{"pro": 25}
 
 	seats := func(plan string) monadz.Result[int] {
@@ -73,7 +79,7 @@ func ExampleDo() {
 func ExampleDoRecover() {
 	res := monadz.DoRecover(func() int {
 		var m map[string]int
-		m["x"] = 1 // a bug: assignment to a nil map
+		m["x"] = 1 //nolint:govet,staticcheck // nilness, SA5000: a bug on purpose, an assignment to a nil map.
 		return 0
 	})
 
@@ -129,10 +135,10 @@ func ExamplePatch() {
 // retries every error.
 func ExampleTask_Retry() {
 	attempts := 0
-	flaky := monadz.NewTask(func(ctx context.Context) (string, error) {
+	flaky := monadz.NewTask(func(_ context.Context) (string, error) {
 		attempts++
 		if attempts < 3 {
-			return "", errors.New("unavailable")
+			return "", errUnavailable
 		}
 		return "charged", nil
 	})

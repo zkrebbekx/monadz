@@ -11,6 +11,12 @@ import (
 	"github.com/zkrebbekx/monadz/validations"
 )
 
+// Errors that this file's tests wrap with an index.
+var (
+	errValE   = errors.New("e")
+	errValBad = errors.New("bad")
+)
+
 func resEq[T comparable](t *testing.T, got, want T) {
 	t.Helper()
 	if got != want {
@@ -29,7 +35,7 @@ func resDeep(t *testing.T, got, want any) {
 func resErrs(n int) []error {
 	errs := make([]error, n)
 	for i := range errs {
-		errs[i] = fmt.Errorf("e%d", i)
+		errs[i] = fmt.Errorf("%w%d", errValE, i)
 	}
 	return errs
 }
@@ -138,7 +144,7 @@ func TestCollectTraverse(t *testing.T) {
 			calls := 0
 			positive := func(n int) monadz.Validation[int] {
 				calls++
-				return monadz.ValidIf(n*10, n > 0, fmt.Errorf("bad %d", n))
+				return monadz.ValidIf(n*10, n > 0, fmt.Errorf("%w %d", errValBad, n))
 			}
 			ok := validations.Traverse(slices.Values([]int{1, 2}), positive)
 			bad := validations.Traverse(slices.Values([]int{-1, 2, -3}), positive)

@@ -51,7 +51,7 @@ func Map3[A, B, C, R any](a monadz.Option[A], b monadz.Option[B], c monadz.Optio
 }
 
 // Unzip splits Some(Pair) into two Somes, and None into two Nones.
-func Unzip[A, B any](o monadz.Option[monadz.Pair[A, B]]) (monadz.Option[A], monadz.Option[B]) {
+func Unzip[A, B any](o monadz.Option[monadz.Pair[A, B]]) (first monadz.Option[A], second monadz.Option[B]) {
 	p, ok := o.Get()
 	return monadz.FromTuple(p.First, ok), monadz.FromTuple(p.Second, ok)
 }

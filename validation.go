@@ -73,6 +73,8 @@ func (v Validation[T]) Get() (T, error) { return v.value, v.Err() }
 // Must returns the value, or panics with Err(). (Rust: unwrap.)
 func (v Validation[T]) Must() T {
 	if len(v.errs) > 0 {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(v.Err())
 	}
 	return v.value
@@ -81,6 +83,8 @@ func (v Validation[T]) Must() T {
 // Expect returns the value, or panics with msg and Err(). (Rust: expect.)
 func (v Validation[T]) Expect(msg string) T {
 	if len(v.errs) > 0 {
+		// It panics by contract, like regexp.MustCompile; the doc says so.
+		// ast-grep-ignore: no-panic-in-library
 		panic(fmt.Errorf("%s: %w", msg, v.Err()))
 	}
 	return v.value

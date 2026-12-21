@@ -25,29 +25,51 @@ type Branding struct {
 	Color string `json:"color"`
 }
 
-// DefaultBranding is the look for a host with no tenant branding.
-var DefaultBranding = Branding{Title: "Sign in", Color: "#64748B"}
+// DefaultBranding returns the look for a host with no tenant branding.
+func DefaultBranding() Branding { return Branding{Title: "Sign in", Color: "#64748B"} }
 
-var (
-	domains = map[string]TenantID{
-		"acme.app.example":    "t_acme",
-		"globex.app.example":  "t_globex",
-		"initech.app.example": "t_initech",
-	}
-	tenants = map[TenantID]Tenant{
-		"t_acme":    {ID: "t_acme", Name: "Acme", Active: true},
-		"t_globex":  {ID: "t_globex", Name: "Globex", Active: false},
-		"t_initech": {ID: "t_initech", Name: "Initech", Active: true},
-	}
-	brandings = map[TenantID]Branding{
-		"t_acme":   {Title: "Acme sign in", Color: "#00ADD8"},
-		"t_globex": {Title: "Globex sign in", Color: "#7C3AED"},
-	}
+// The tenants of the scenarios.
+const (
+	tidAcme    TenantID = "t_acme"
+	tidGlobex  TenantID = "t_globex"
+	tidInitech TenantID = "t_initech"
+
+	// nameAcme is the name of the tenant that every scenario bills.
+	nameAcme = "Acme"
 )
+
+// domains maps a login host to its tenant.
+func domains() map[string]TenantID {
+	return map[string]TenantID{
+		"acme.app.example":    tidAcme,
+		"globex.app.example":  tidGlobex,
+		"initech.app.example": tidInitech,
+	}
+}
+
+// tenants is the tenant table.
+func tenants() map[TenantID]Tenant {
+	return map[TenantID]Tenant{
+		tidAcme:    {ID: tidAcme, Name: nameAcme, Active: true},
+		tidGlobex:  {ID: tidGlobex, Name: "Globex", Active: false},
+		tidInitech: {ID: tidInitech, Name: "Initech", Active: true},
+	}
+}
+
+// brandings is the branding table. Initech has no branding.
+func brandings() map[TenantID]Branding {
+	return map[TenantID]Branding{
+		tidAcme:   {Title: "Acme sign in", Color: "#00ADD8"},
+		tidGlobex: {Title: "Globex sign in", Color: "#7C3AED"},
+	}
+}
+
+// noneText is how a step shows an empty Option.
+const noneText = "None"
 
 // brandingOf returns the branding of a tenant, if it has one.
 func brandingOf(t Tenant) (Branding, bool) {
-	b, ok := brandings[t.ID]
+	b, ok := brandings()[t.ID]
 	return b, ok
 }
 
@@ -97,8 +119,8 @@ type OptionTrace struct {
 //		Then(brandingOf).ValueOr(DefaultBranding)
 func RunOption(in OptionInput) OptionTrace {
 	host := monadz.Some(in.Host).Then(normalizeHost)
-	id := host.Then(lookupIn(domains))
-	found := id.Then(lookupIn(tenants))
+	id := host.Then(lookupIn(domains()))
+	found := id.Then(lookupIn(tenants()))
 	active := found.Filter(Tenant.IsActive)
 	brand := active.Then(brandingOf)
 
@@ -112,7 +134,7 @@ func RunOption(in OptionInput) OptionTrace {
 	}
 	return OptionTrace{
 		Steps:       steps,
-		Branding:    brand.ValueOr(DefaultBranding),
+		Branding:    brand.ValueOr(DefaultBranding()),
 		UsedDefault: brand.IsNone(),
 		Directory:   directory(),
 	}
@@ -128,14 +150,14 @@ func inactiveNote(found monadz.Option[Tenant]) string {
 // optStep describes one Option step: skipped if the input was None, else
 // Some or None.
 func optStep[T, U any](name string, in monadz.Option[T], out monadz.Option[U], showIn func(T) string, showOut func(U) string, noneNote string) Step {
-	s := Step{Name: name, Input: "None", Output: "None"}
-	if v, ok := in.Get(); ok {
-		s.Input = showIn(v)
-	} else {
+	s := Step{Name: name, Input: noneText, Output: noneText}
+	v, ok := in.Get()
+	if !ok {
 		s.Track = TrackSkipped
 		s.Note = "An earlier step gave None, so this step does not run."
 		return s
 	}
+	s.Input = showIn(v)
 	if v, ok := out.Get(); ok {
 		s.Track, s.Output = TrackSome, "Some("+showOut(v)+")"
 	} else {
@@ -147,13 +169,13 @@ func optStep[T, U any](name string, in monadz.Option[T], out monadz.Option[U], s
 func directory() []DirectoryRow {
 	var rows []DirectoryRow
 	for _, host := range []string{"acme.app.example", "globex.app.example", "initech.app.example"} {
-		id := domains[host]
-		t := tenants[id]
+		id := domains()[host]
+		t := tenants()[id]
 		status := "active"
 		if !t.Active {
 			status = "suspended"
 		}
-		brand := monadz.Lookup(brandings, id).Map(func(b Branding) string { return b.Color }).ValueOr("none")
+		brand := monadz.Lookup(brandings(), id).Map(func(b Branding) string { return b.Color }).ValueOr("none")
 		rows = append(rows, DirectoryRow{Host: host, TenantID: string(id), Name: t.Name, Status: status, Branding: brand})
 	}
 	return rows

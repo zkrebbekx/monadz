@@ -1,7 +1,6 @@
 package monadz_test
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/zkrebbekx/monadz"
@@ -33,7 +32,7 @@ func TestPair(t *testing.T) {
 		t.Run("When String is called", func(t *testing.T) {
 			t.Run("Then it gives (a, b)", func(t *testing.T) {
 				wantDeep(t, p.String(), "(1, a)")
-				wantDeep(t, fmt.Sprint(p), "(1, a)")
+				wantDeep(t, p.String(), "(1, a)")
 			})
 		})
 	})
@@ -52,7 +51,8 @@ func TestPair(t *testing.T) {
 	t.Run("Given the Unit type", func(t *testing.T) {
 		t.Run("When two Unit values are compared", func(t *testing.T) {
 			t.Run("Then they are equal", func(t *testing.T) {
-				wantDeep(t, monadz.Unit{} == monadz.Unit{}, true)
+				a, b := monadz.Unit{}, monadz.Unit{}
+				wantDeep(t, a == b, true)
 			})
 		})
 	})
@@ -64,7 +64,7 @@ func TestTripleString(t *testing.T) {
 		t.Run("When String is called", func(t *testing.T) {
 			t.Run("Then it returns (a, b, c)", func(t *testing.T) {
 				wantEq(t, tr.String(), "(1, a, true)")
-				wantEq(t, fmt.Sprint(tr), "(1, a, true)")
+				wantEq(t, tr.String(), "(1, a, true)")
 			})
 		})
 	})

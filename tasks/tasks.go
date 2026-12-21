@@ -28,6 +28,12 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
+// Errors of Any and Race with no tasks.
+var (
+	errAnyEmpty  = errors.New("tasks: Any with no tasks")
+	errRaceEmpty = errors.New("tasks: Race with no tasks")
+)
+
 // run starts the tasks with at most limit running at once (limit <= 0
 // means no limit). After each task stops, stop reports whether the outcome
 // is known. Then run cancels the rest, waits, and returns. Tasks that never
@@ -77,6 +83,8 @@ func run[T any](ctx context.Context, ts []monadz.Task[T], limit int, stop func(m
 		}
 	}
 	if firstPanic != nil {
+		// It re-raises a panic from the caller's function, so a bug still crashes.
+		// ast-grep-ignore: no-panic-in-library
 		panic(firstPanic)
 	}
 	return results, winner
@@ -128,7 +136,7 @@ func AllSettled[T any](ts ...monadz.Task[T]) monadz.Task[[]monadz.Result[T]] {
 func Any[T any](ts ...monadz.Task[T]) monadz.Task[T] {
 	return monadz.NewTaskResult(func(ctx context.Context) monadz.Result[T] {
 		if len(ts) == 0 {
-			return monadz.Err[T](errors.New("tasks: Any with no tasks"))
+			return monadz.Err[T](errAnyEmpty)
 		}
 		results, winner := run(ctx, ts, 0, monadz.Result[T].IsOk)
 		if winner >= 0 {
@@ -147,7 +155,7 @@ func Any[T any](ts ...monadz.Task[T]) monadz.Task[T] {
 func Race[T any](ts ...monadz.Task[T]) monadz.Task[T] {
 	return monadz.NewTaskResult(func(ctx context.Context) monadz.Result[T] {
 		if len(ts) == 0 {
-			return monadz.Err[T](errors.New("tasks: Race with no tasks"))
+			return monadz.Err[T](errRaceEmpty)
 		}
 		results, winner := run(ctx, ts, 0, func(monadz.Result[T]) bool { return true })
 		return results[winner]

@@ -404,7 +404,7 @@ const SCENARIOS = [
         h("div", { class: "result-head" }, h("h3", { class: "card-title" }, "Pipeline"), legend("Some", "None")),
         rail.el,
         h("div", { class: `answer ${d.usedDefault ? "" : "ok"}` },
-          h("div", { class: "answer-title" }, "ValueOr(DefaultBranding) gives the login page:"),
+          h("div", { class: "answer-title" }, "ValueOr(DefaultBranding()) gives the login page:"),
           h("div", { class: "login-preview" },
             h("span", { class: "login-swatch", style: `background:${b.color}` }),
             h("div", {},

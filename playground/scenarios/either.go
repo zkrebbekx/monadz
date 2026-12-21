@@ -17,19 +17,29 @@ type Plan struct {
 	PriceUSD int
 }
 
-var plans = []Plan{
-	{Name: "free", MaxSeats: 3, Features: []string{"api_access"}, PriceUSD: 0},
-	{Name: "team", MaxSeats: 25, Features: []string{"api_access", "audit_log"}, PriceUSD: 49},
-	{Name: "enterprise", MaxSeats: 500, Features: []string{"api_access", "audit_log", "sso"}, PriceUSD: 399},
+// The names a plan table repeats.
+const (
+	planTeam   = "team"
+	featureAPI = "api_access"
+)
+
+// plans returns the plan table, cheapest first.
+func plans() []Plan {
+	return []Plan{
+		{Name: "free", MaxSeats: 3, Features: []string{featureAPI}, PriceUSD: 0},
+		{Name: planTeam, MaxSeats: 25, Features: []string{featureAPI, "audit_log"}, PriceUSD: 49},
+		{Name: "enterprise", MaxSeats: 500, Features: []string{featureAPI, "audit_log", "sso"}, PriceUSD: 399},
+	}
 }
 
 func planNamed(name string) Plan {
-	for _, p := range plans {
+	all := plans()
+	for _, p := range all {
 		if p.Name == name {
 			return p
 		}
 	}
-	return plans[0]
+	return all[0]
 }
 
 // Subscription is the tenant's plan and seat use.
@@ -54,8 +64,8 @@ type Paywall struct {
 }
 
 // upgradeFor returns the cheapest plan that has the feature and the seats.
-func upgradeFor(feature string, seats int) (string, int) {
-	for _, p := range plans {
+func upgradeFor(feature string, seats int) (plan string, price int) {
+	for _, p := range plans() {
 		if slices.Contains(p.Features, feature) && seats <= p.MaxSeats {
 			return p.Name, p.PriceUSD
 		}

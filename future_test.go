@@ -62,26 +62,29 @@ func TestFuture(t *testing.T) {
 
 	t.Run("Given a started Task that fails", func(t *testing.T) {
 		t.Run("When Await is called", func(t *testing.T) {
-			r := monadz.TaskErr[int](tskErrBoom).Start(ctx).Await()
+			r := monadz.TaskErr[int](errTskBoom).Start(ctx).Await()
 			t.Run("Then it returns the error", func(t *testing.T) {
-				if r.Err() != tskErrBoom {
-					t.Errorf("got %v, want %v", r.Err(), tskErrBoom)
+				if !errors.Is(r.Err(), errTskBoom) {
+					t.Errorf("got %v, want %v", r.Err(), errTskBoom)
 				}
 			})
 		})
 	})
 
 	t.Run("Given a started Task that panics with an error", func(t *testing.T) {
-		f := monadz.NewTask(func(context.Context) (int, error) { panic(tskErrBoom) }).Start(ctx)
+		f := monadz.NewTask(func(context.Context) (int, error) { panic(errTskBoom) }).Start(ctx)
 		<-f.Done()
 		t.Run("When Await and Poll are called", func(t *testing.T) {
 			p := tskMustPanic(t, func() { f.Await() })
 			pp := tskMustPanic(t, func() { f.Poll() })
 			t.Run("Then both re-panic a *PanicError with the original stack", func(t *testing.T) {
-				tskPanicError(t, p, error(tskErrBoom))
-				tskPanicError(t, pp, error(tskErrBoom))
-				pe := p.(*monadz.PanicError)
-				if !errors.Is(pe, tskErrBoom) {
+				tskPanicError(t, p, errTskBoom)
+				tskPanicError(t, pp, errTskBoom)
+				pe, ok := p.(*monadz.PanicError)
+				if !ok {
+					t.Fatalf("panic value is %T, want *monadz.PanicError", p)
+				}
+				if !errors.Is(pe, errTskBoom) {
 					t.Error("got errors.Is false, want the panic error reachable")
 				}
 				if len(pe.Stack) == 0 {

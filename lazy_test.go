@@ -3,6 +3,7 @@ package monadz_test
 import (
 	"errors"
 	"runtime"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -10,7 +11,7 @@ import (
 	"github.com/zkrebbekx/monadz"
 )
 
-var eitErrLoad = errors.New("load failed")
+var errEitLoad = errors.New("load failed")
 
 const eitZeroLazyMsg = "monadz: Get on a zero Lazy; use NewLazy"
 
@@ -73,7 +74,7 @@ func TestLazyCombinators(t *testing.T) {
 		t.Run("When Map is built", func(t *testing.T) {
 			var src, step atomic.Int32
 			base := monadz.NewLazy(func() int { src.Add(1); return 10 })
-			m := base.Map(func(n int) string { step.Add(1); return string(rune('A' + n)) })
+			m := base.Map(func(n int) string { step.Add(1); return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[n : n+1] })
 			t.Run("Then nothing runs before Get", func(t *testing.T) {
 				wantDeep(t, src.Load()+step.Load(), int32(0))
 			})
@@ -108,7 +109,7 @@ func TestLazyCombinators(t *testing.T) {
 			o := monadz.NewLazy(func() string { other.Add(1); return "x" })
 			z := base.ZipWith(o, func(n int, s string) string {
 				step.Add(1)
-				return s + string(rune('0'+n-10))
+				return s + strconv.Itoa(n-10)
 			})
 			t.Run("Then nothing runs before Get", func(t *testing.T) {
 				wantDeep(t, src.Load()+other.Load()+step.Load(), int32(0))
@@ -129,14 +130,14 @@ func TestLazyCombinators(t *testing.T) {
 func TestLazyOf(t *testing.T) {
 	t.Run("Given a LazyOf that fails", func(t *testing.T) {
 		var calls atomic.Int32
-		l := monadz.LazyOf(func() (int, error) { calls.Add(1); return 0, eitErrLoad })
+		l := monadz.LazyOf(func() (int, error) { calls.Add(1); return 0, errEitLoad })
 		t.Run("When Get is called two times", func(t *testing.T) {
 			r1 := l.Get()
 			r2 := l.Get()
 			t.Run("Then both results hold the error and the function ran one time", func(t *testing.T) {
 				wantTrue(t, r1.IsErr(), "r1.IsErr()")
-				wantTrue(t, errors.Is(r1.Err(), eitErrLoad), "errors.Is(r1.Err(), eitErrLoad)")
-				wantTrue(t, errors.Is(r2.Err(), eitErrLoad), "errors.Is(r2.Err(), eitErrLoad)")
+				wantTrue(t, errors.Is(r1.Err(), errEitLoad), "errors.Is(r1.Err(), errEitLoad)")
+				wantTrue(t, errors.Is(r2.Err(), errEitLoad), "errors.Is(r2.Err(), errEitLoad)")
 				wantDeep(t, calls.Load(), int32(1))
 			})
 		})

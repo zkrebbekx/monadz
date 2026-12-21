@@ -1,12 +1,16 @@
 package monadz_test
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"testing"
 
 	"github.com/zkrebbekx/monadz"
 )
+
+// errEitE is the error BiMap maps a Left into.
+var errEitE = errors.New("e")
 
 type eitPaywall struct{ Reason string }
 
@@ -75,7 +79,7 @@ func TestEitherPredicates(t *testing.T) {
 }
 
 func TestEitherAccessors(t *testing.T) {
-	t.Run(`Given a Left of "x" and a Right of 9`, func(t *testing.T) {
+	t.Run("Given a Left of \"x\" and a Right of 9", func(t *testing.T) {
 		l := monadz.Left[string, int]("x")
 		r := monadz.Right[string](9)
 		t.Run("When Left() and Right() are called", func(t *testing.T) {
@@ -117,7 +121,7 @@ func TestEitherAccessors(t *testing.T) {
 }
 
 func TestEitherMap(t *testing.T) {
-	t.Run(`Given a Right of 21 and a Left of "bad"`, func(t *testing.T) {
+	t.Run("Given a Right of 21 and a Left of \"bad\"", func(t *testing.T) {
 		r := monadz.Right[string](21)
 		l := monadz.Left[string, int]("bad")
 		t.Run("When Map changes the Right type", func(t *testing.T) {
@@ -147,7 +151,7 @@ func TestEitherMap(t *testing.T) {
 		})
 		t.Run("When BiMap is called on both", func(t *testing.T) {
 			leftCalls, rightCalls := 0, 0
-			onLeft := func(s string) error { leftCalls++; return fmt.Errorf("e:%s", s) }
+			onLeft := func(s string) error { leftCalls++; return fmt.Errorf("%w:%s", errEitE, s) }
 			onRight := func(n int) float64 { rightCalls++; return float64(n) / 2 }
 			gotL := l.BiMap(onLeft, onRight)
 			gotR := r.BiMap(onLeft, onRight)
@@ -249,7 +253,7 @@ func TestEitherMatchSwapString(t *testing.T) {
 			t.Run("Then it names the side and formats the value", func(t *testing.T) {
 				wantDeep(t, blocked.String(), "Left({trial over})")
 				wantDeep(t, granted.String(), "Right({pro})")
-				wantDeep(t, fmt.Sprint(monadz.Right[string](eitDouble(2))), "Right(4)")
+				wantDeep(t, monadz.Right[string](eitDouble(2)).String(), "Right(4)")
 			})
 		})
 	})

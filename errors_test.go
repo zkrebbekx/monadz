@@ -23,11 +23,11 @@ func TestErrorValues(t *testing.T) {
 func TestPanicError(t *testing.T) {
 	t.Run("Given a *PanicError", func(t *testing.T) {
 		t.Run("When it holds an error value", func(t *testing.T) {
-			pe := &monadz.PanicError{Value: resErrBoom}
+			pe := &monadz.PanicError{Value: errResBoom}
 			t.Run("Then Error formats the value and Unwrap returns it", func(t *testing.T) {
 				wantEq(t, pe.Error(), "panic: boom")
-				wantEq(t, pe.Unwrap(), resErrBoom)
-				wantEq(t, errors.Is(pe, resErrBoom), true)
+				wantEq(t, pe.Unwrap(), errResBoom)
+				wantEq(t, errors.Is(pe, errResBoom), true)
 			})
 		})
 		t.Run("When it holds a non-error value", func(t *testing.T) {

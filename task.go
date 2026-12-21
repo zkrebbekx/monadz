@@ -168,48 +168,55 @@ func (t Task[T]) ZipWith[U, V any](other Task[U], f func(T, U) V) Task[V] {
 		defer cancel()
 		fa, fb := t.Start(ctx), other.Start(ctx)
 
-		var (
-			firstErr   error
-			firstPanic func() // raises the first panic, in completion order
-		)
+		var first firstOutcome
 		aDone, bDone := fa.done, fb.done
 		for aDone != nil || bDone != nil {
 			// Read a Future's fields only after its done channel is closed;
 			// the other Future can still run and write its own fields.
-			var panicked bool
+			var stop bool
 			select {
 			case <-aDone:
 				aDone = nil
-				panicked = fa.pe != nil
-				if panicked && firstPanic == nil {
-					firstPanic = func() { fa.Await() }
-				}
-				if !panicked && fa.res.err != nil && firstErr == nil {
-					firstErr = fa.res.err
-				}
+				stop = noteDone(&first, fa)
 			case <-bDone:
 				bDone = nil
-				panicked = fb.pe != nil
-				if panicked && firstPanic == nil {
-					firstPanic = func() { fb.Await() }
-				}
-				if !panicked && fb.res.err != nil && firstErr == nil {
-					firstErr = fb.res.err
-				}
+				stop = noteDone(&first, fb)
 			}
-			if firstErr != nil || panicked {
+			if stop {
 				cancel()
 			}
 		}
-		if firstPanic != nil {
-			firstPanic() // the first panic is the bug; a later one is a consequence
+		if first.panic != nil {
+			first.panic() // the first panic is the bug; a later one is a consequence
 		}
 		a, b := fa.Await(), fb.Await()
-		if firstErr != nil {
-			return Err[V](firstErr)
+		if first.err != nil {
+			return Err[V](first.err)
 		}
 		return Ok(f(a.value, b.value))
 	})
+}
+
+// firstOutcome records, in completion order, the first panic and the first
+// error among Futures that run at the same time.
+type firstOutcome struct {
+	err   error
+	panic func() // raises the first panic
+}
+
+// noteDone records the outcome of f, whose done channel is closed. It reports
+// whether the other Futures must stop: f panicked, or a Future has failed.
+func noteDone[T any](o *firstOutcome, f *Future[T]) bool {
+	if f.pe != nil {
+		if o.panic == nil {
+			o.panic = func() { f.Await() }
+		}
+		return true
+	}
+	if f.res.err != nil && o.err == nil {
+		o.err = f.res.err
+	}
+	return o.err != nil
 }
 
 // ---- Resilience ----
@@ -277,6 +284,8 @@ func (t Task[T]) Once() Task[T] {
 		defer func() { <-lock }()
 		if done {
 			if pv != nil {
+				// It re-raises a panic from the caller's function, so a bug still crashes.
+				// ast-grep-ignore: no-panic-in-library
 				panic(pv)
 			}
 			return res
@@ -284,6 +293,8 @@ func (t Task[T]) Once() Task[T] {
 		defer func() {
 			if p := recover(); p != nil {
 				done, pv = true, p
+				// It re-raises a panic from the caller's function, so a bug still crashes.
+				// ast-grep-ignore: no-panic-in-library
 				panic(p)
 			}
 		}()
@@ -406,6 +417,8 @@ func (f *Future[T]) Await() Result[T] {
 	}
 	<-f.done
 	if f.pe != nil {
+		// It re-raises a panic from the caller's function, so a bug still crashes.
+		// ast-grep-ignore: no-panic-in-library
 		panic(&PanicError{Value: f.pe.Value, Stack: f.pe.Stack, rethrown: true})
 	}
 	return f.res

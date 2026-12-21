@@ -19,6 +19,10 @@ import (
 	"github.com/zkrebbekx/monadz/playground/scenarios"
 )
 
+// encodeFailed is the envelope when even the error envelope cannot be
+// encoded.
+const encodeFailed = `{"ok":false,"error":"encode failed"}`
+
 type envelope struct {
 	Ok    bool   `json:"ok"`
 	Data  any    `json:"data,omitempty"`
@@ -27,8 +31,12 @@ type envelope struct {
 
 func encode(e envelope) string {
 	b, err := json.Marshal(e)
+	if err == nil {
+		return string(b)
+	}
+	b, err = json.Marshal(envelope{Error: "encode: " + err.Error()})
 	if err != nil {
-		b, _ = json.Marshal(envelope{Error: "encode: " + err.Error()})
+		return encodeFailed
 	}
 	return string(b)
 }
@@ -83,7 +91,10 @@ func asyncFunc[In, Out any](f func(context.Context, In) Out) js.Func {
 				if onEvent.Truthy() {
 					ctx = scenarios.WithEventHook(ctx, func(e scenarios.Event) {
 						defer func() { _ = recover() }() // a JS error must not stop the run
-						b, _ := json.Marshal(e)
+						b, err := json.Marshal(e)
+						if err != nil {
+							return // an event that cannot be encoded is not drawn
+						}
 						onEvent.Invoke(string(b))
 					})
 				}

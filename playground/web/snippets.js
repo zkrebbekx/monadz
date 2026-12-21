@@ -12,7 +12,7 @@ export const snippets = {
 		Then(lookupIn(tenants)). // Option[Tenant]
 		Filter(Tenant.IsActive). // a suspended tenant becomes None
 		Then(brandingOf).        // Option[Branding]
-		ValueOr(DefaultBranding) // one default, at the end
+		ValueOr(DefaultBranding()) // one default, at the end
 }
 
 // lookupIn turns a map into func(K) (V, bool).
@@ -22,19 +22,19 @@ func lookupIn[K comparable, V any](m map[K]V) func(K) (V, bool) {
     plain: `func loginBranding(host string) Branding {
 	h, ok := normalizeHost(host)
 	if !ok {
-		return DefaultBranding
+		return DefaultBranding()
 	}
 	id, ok := domains[h]
 	if !ok {
-		return DefaultBranding
+		return DefaultBranding()
 	}
 	t, ok := tenants[id]
 	if !ok || !t.IsActive() {
-		return DefaultBranding
+		return DefaultBranding()
 	}
 	b, ok := brandingOf(t)
 	if !ok {
-		return DefaultBranding
+		return DefaultBranding()
 	}
 	return b
 }`,

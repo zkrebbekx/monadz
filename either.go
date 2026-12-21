@@ -45,7 +45,7 @@ func (e Either[L, R]) Right() Option[R] { return FromTuple(e.right, e.isRight) }
 
 // Unpack returns the Left value, the Right value, and true if the Either
 // holds a Right value. The value on the other side is its zero value.
-func (e Either[L, R]) Unpack() (L, R, bool) { return e.left, e.right, e.isRight }
+func (e Either[L, R]) Unpack() (left L, right R, isRight bool) { return e.left, e.right, e.isRight }
 
 // LeftOr returns the Left value, or fallback. (Haskell: fromLeft.)
 func (e Either[L, R]) LeftOr(fallback L) L {
